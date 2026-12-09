@@ -15,10 +15,13 @@ IF EXISTS
 (
     SELECT 1
     FROM irb_param.CCFMapping
-    GROUP BY PARAMETER_VERSION, ERA_CONTRACT_TYPE
+    GROUP BY PARAMETER_VERSION, PRODUCT_TYPE, ERA_CONTRACT_TYPE
     HAVING COUNT_BIG(*) > 1
 )
-    THROW 51942, 'CCF mapping contains duplicate parameter and contract type keys.', 1;
+    THROW 51942, 'CCF mapping contains duplicate parameter, product, and contract type keys.', 1;
+
+IF (SELECT COUNT_BIG(*) FROM irb_param.CCFMapping WHERE PARAMETER_VERSION = 'INITIAL') <> 31
+    THROW 51944, 'Initial CCF mapping must contain all 31 supplied contract types.', 1;
 
 IF EXISTS
 (
