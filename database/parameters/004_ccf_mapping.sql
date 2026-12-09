@@ -12,7 +12,7 @@ BEGIN
         CREATED_AT             datetime2(0) NOT NULL
             CONSTRAINT DF_CCFMapping_CreatedAt DEFAULT (SYSUTCDATETIME()),
         CONSTRAINT PK_CCFMapping
-            PRIMARY KEY (PARAMETER_VERSION, ERA_CONTRACT_TYPE),
+            PRIMARY KEY (PARAMETER_VERSION, PRODUCT_TYPE, ERA_CONTRACT_TYPE),
         CONSTRAINT CK_CCFMapping_CCF
             CHECK (CCF >= 0 AND CCF <= 1),
         CONSTRAINT CK_CCFMapping_ApprovalStatus
