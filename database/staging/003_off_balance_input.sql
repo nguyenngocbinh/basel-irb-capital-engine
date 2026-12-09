@@ -28,7 +28,16 @@ BEGIN
 END;
 GO
 
-CREATE INDEX IX_OffBalanceInput_Account
-    ON irb_stage.OffBalanceInput (RUN_ID, ACCOUNT_ID)
-    INCLUDE (CUSTOMER_ID, PRODUCT_TYPE, ERA_CONTRACT_TYPE, NOMINAL_AMOUNT, CCF, CREDIT_EQUIVALENT_AMOUNT);
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'irb_stage.OffBalanceInput')
+      AND name = N'IX_OffBalanceInput_Account'
+)
+BEGIN
+    CREATE INDEX IX_OffBalanceInput_Account
+        ON irb_stage.OffBalanceInput (RUN_ID, ACCOUNT_ID)
+        INCLUDE (CUSTOMER_ID, PRODUCT_TYPE, ERA_CONTRACT_TYPE, NOMINAL_AMOUNT, CCF, CREDIT_EQUIVALENT_AMOUNT);
+END;
 GO
