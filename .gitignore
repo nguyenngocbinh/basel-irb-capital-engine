@@ -1,0 +1,20 @@
+# Local environment
+.env
+.env.*
+!.env.example
+
+# SQL / editor artifacts
+*.user
+*.suo
+.vscode/
+.idea/
+
+# Python tooling (for future validation utilities)
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# OS files
+.DS_Store
+Thumbs.db
