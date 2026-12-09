@@ -157,7 +157,10 @@ BEGIN
               'RETAIL_LN_CONS_UNSEC',
               'RETAIL_LN_OTHERS',
               'RETAIL_CARD',
-              'RETAIL_OVERDRAFT'
+              'RETAIL_OVERDRAFT',
+              'CORP_LARGE_LOAN',
+              'CORP_MEDIUM_LOAN',
+              'CORP_SMALL_LOAN'
           )
     )
         THROW 52005, 'Source contains a pool without an explicit initial Vasicek classification.', 1;
@@ -237,6 +240,13 @@ BEGIN
         SELECT
             s.*,
             CASE
+                WHEN s.POOL_NAME IN
+                (
+                    'CORP_LARGE_LOAN',
+                    'CORP_MEDIUM_LOAN',
+                    'CORP_SMALL_LOAN'
+                )
+                    THEN 'CORPORATE'
                 WHEN s.POOL_NAME = 'RETAIL_LN_MORTGAGE'
                     THEN 'RESIDENTIAL_MORTGAGE'
                 WHEN s.POOL_NAME IN ('RETAIL_CARD', 'RETAIL_OVERDRAFT')
@@ -249,6 +259,13 @@ BEGIN
                 ELSE NULL
             END AS FIXED_ASSET_CORRELATION,
             CASE
+                WHEN s.POOL_NAME IN
+                (
+                    'CORP_LARGE_LOAN',
+                    'CORP_MEDIUM_LOAN',
+                    'CORP_SMALL_LOAN'
+                )
+                    THEN CONVERT(float, NULL)
                 WHEN s.POOL_NAME IN ('RETAIL_CARD', 'RETAIL_OVERDRAFT')
                     THEN 0.001
                 ELSE 0.0005
@@ -276,6 +293,10 @@ BEGIN
                 CASE
                     WHEN p.FIXED_ASSET_CORRELATION IS NOT NULL
                         THEN p.FIXED_ASSET_CORRELATION
+                    WHEN p.EXPOSURE_CLASS = 'CORPORATE'
+                        THEN
+                            0.12 * (1.0 - EXP(-50.0 * p.PD_IRB)) / (1.0 - EXP(-50.0))
+                            + 0.24 * (1.0 - (1.0 - EXP(-50.0 * p.PD_IRB)) / (1.0 - EXP(-50.0)))
                     ELSE
                         0.03 * (1.0 - EXP(-35.0 * p.PD_IRB)) / (1.0 - EXP(-35.0))
                         + 0.16 * (1.0 - (1.0 - EXP(-35.0 * p.PD_IRB)) / (1.0 - EXP(-35.0)))
