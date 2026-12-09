@@ -1,0 +1,26 @@
+name: SQL static checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "feature/**"]
+
+jobs:
+  repository-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check repository structure and SQL files
+        shell: bash
+        run: |
+          test -f README.md
+          test -f docs/methodology/decisions.md
+          test -f database/reference/001_schema.sql
+          test -f database/staging/002_input_contract.sql
+          test -f database/parameters/003_parameter_contract.sql
+          test -f tests/sql/001_input_contract_tests.sql
+          if grep -RInE 'TODO[[:space:]]*=[[:space:]]*true|SELECT[[:space:]]+\*' database; then
+            echo "Review flagged SQL patterns before merge."
+            exit 1
+          fi

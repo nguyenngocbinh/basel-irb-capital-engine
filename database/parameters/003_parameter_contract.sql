@@ -1,0 +1,43 @@
+CREATE TABLE irb_param.PDCalibration
+(
+    PARAMETER_VERSION      varchar(30) NOT NULL,
+    EFFECTIVE_FROM         date NOT NULL,
+    EFFECTIVE_TO           date NULL,
+    EXPOSURE_CLASS         varchar(30) NOT NULL,
+    ASSIGNMENT_LEVEL       varchar(20) NOT NULL,
+    ASSIGNMENT_KEY         varchar(100) NOT NULL,
+    PD_RAW                 decimal(19,12) NOT NULL,
+    PD_FLOOR               decimal(19,12) NULL,
+    PD_REGULATORY          decimal(19,12) NULL,
+    CALIBRATION_BASIS      varchar(30) NOT NULL,
+    APPROVAL_STATUS        varchar(20) NOT NULL,
+    EVIDENCE_REFERENCE     nvarchar(500) NULL,
+    CONSTRAINT PK_PDCalibration PRIMARY KEY
+        (PARAMETER_VERSION, EFFECTIVE_FROM, EXPOSURE_CLASS, ASSIGNMENT_LEVEL, ASSIGNMENT_KEY),
+    CONSTRAINT CK_PDCalibration_Raw CHECK (PD_RAW >= 0 AND PD_RAW <= 1),
+    CONSTRAINT CK_PDCalibration_Floor CHECK (PD_FLOOR IS NULL OR (PD_FLOOR >= 0 AND PD_FLOOR <= 1)),
+    CONSTRAINT CK_PDCalibration_Regulatory CHECK (PD_REGULATORY IS NULL OR (PD_REGULATORY >= 0 AND PD_REGULATORY <= 1))
+);
+GO
+
+CREATE TABLE irb_param.LGDCalibration
+(
+    PARAMETER_VERSION      varchar(30) NOT NULL,
+    EFFECTIVE_FROM         date NOT NULL,
+    EFFECTIVE_TO           date NULL,
+    EXPOSURE_CLASS         varchar(30) NOT NULL,
+    ASSIGNMENT_LEVEL       varchar(20) NOT NULL,
+    ASSIGNMENT_KEY         varchar(100) NOT NULL,
+    LGD_BE                 decimal(19,12) NOT NULL,
+    LGD_DT                 decimal(19,12) NOT NULL,
+    LGD_REGULATORY         decimal(19,12) NULL,
+    COLLATERAL_TREATMENT   varchar(30) NULL,
+    APPROVAL_STATUS        varchar(20) NOT NULL,
+    EVIDENCE_REFERENCE     nvarchar(500) NULL,
+    CONSTRAINT PK_LGDCalibration PRIMARY KEY
+        (PARAMETER_VERSION, EFFECTIVE_FROM, EXPOSURE_CLASS, ASSIGNMENT_LEVEL, ASSIGNMENT_KEY),
+    CONSTRAINT CK_LGDCalibration_BE CHECK (LGD_BE >= 0 AND LGD_BE <= 1),
+    CONSTRAINT CK_LGDCalibration_DT CHECK (LGD_DT >= 0 AND LGD_DT <= 1),
+    CONSTRAINT CK_LGDCalibration_Regulatory CHECK (LGD_REGULATORY IS NULL OR (LGD_REGULATORY >= 0 AND LGD_REGULATORY <= 1))
+);
+GO
