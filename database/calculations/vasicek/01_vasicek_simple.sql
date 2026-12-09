@@ -98,7 +98,11 @@ BEGIN
 END;
 GO
 
-DECLARE @PROCESS_DATE date = '2026-10-31';
+CREATE OR ALTER PROCEDURE basel_irb.usp_CalculateVasicekRiskAnalytics
+    @ProcessDate date
+AS
+BEGIN
+    SET NOCOUNT ON;
 
 ;WITH SourceData AS
 (
@@ -114,7 +118,7 @@ DECLARE @PROCESS_DATE date = '2026-10-31';
     INNER JOIN basel.vw_PortfolioEL_IRB_LGD AS l
         ON l.REPORTING_DATE = p.REPORTING_DATE
        AND l.ACCOUNT_ID = p.ACCOUNT_ID
-    WHERE p.REPORTING_DATE = @PROCESS_DATE
+    WHERE p.REPORTING_DATE = @ProcessDate
 ),
 PoolClassification AS
 (
@@ -201,4 +205,5 @@ SELECT
     LGD_DT * (CONDITIONAL_PD_99_9 - PD_TTC) AS IRB_CAPITAL_K_DT
 FROM ConditionalPD
 ORDER BY POOL_NAME, ACCOUNT_ID;
+END;
 GO
