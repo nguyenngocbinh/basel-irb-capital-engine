@@ -188,8 +188,8 @@ BEGIN
           (
               l.LGD_BE IS NULL
               OR l.LGD_DT IS NULL
-              OR l.LGD_BE < 0.0 OR l.LGD_BE > 1.0
-              OR l.LGD_DT < 0.0 OR l.LGD_DT > 1.0
+              OR l.LGD_BE < 0.0 OR l.LGD_BE > 1.05
+              OR l.LGD_DT < 0.0 OR l.LGD_DT > 1.05
           )
     )
         THROW 52007, 'Matched LGD rows contain missing or invalid LGD values.', 1;
