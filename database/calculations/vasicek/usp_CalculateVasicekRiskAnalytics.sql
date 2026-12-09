@@ -104,7 +104,119 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-;WITH SourceData AS
+    -- 01. Validate procedure parameters.
+    IF @ProcessDate IS NULL
+        THROW 52001, 'PROCESS_DATE is required.', 1;
+
+    -- 02. Validate PD source availability and account keys.
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD
+        WHERE REPORTING_DATE = @ProcessDate
+    )
+        THROW 52002, 'No PD source rows exist for the requested PROCESS_DATE.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD
+        WHERE REPORTING_DATE = @ProcessDate
+        GROUP BY ACCOUNT_ID
+        HAVING ACCOUNT_ID IS NULL OR COUNT_BIG(*) > 1
+    )
+        THROW 52003, 'PD source contains NULL or duplicate ACCOUNT_ID.', 1;
+
+    -- 03. Validate PD values and supported pool mapping.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD
+        WHERE REPORTING_DATE = @ProcessDate
+          AND
+          (
+              CUSTOMER_ID IS NULL
+              OR POOL_NAME IS NULL
+              OR PD_TTC IS NULL
+              OR PD_TTC <= 0.0
+              OR PD_TTC > 1.0
+          )
+    )
+        THROW 52004, 'PD source contains missing identifiers, pool, or invalid PD values.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD
+        WHERE REPORTING_DATE = @ProcessDate
+          AND POOL_NAME NOT IN
+          (
+              'RETAIL_LN_MORTGAGE',
+              'RETAIL_LN_AUTO',
+              'RETAIL_LN_CONS_SEC',
+              'RETAIL_LN_CONS_UNSEC',
+              'RETAIL_LN_OTHERS',
+              'RETAIL_CARD',
+              'RETAIL_OVERDRAFT'
+          )
+    )
+        THROW 52005, 'Source contains a pool without an explicit initial Vasicek classification.', 1;
+
+    -- 04. Validate LGD source keys and values.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_LGD
+        WHERE REPORTING_DATE = @ProcessDate
+        GROUP BY ACCOUNT_ID
+        HAVING ACCOUNT_ID IS NULL OR COUNT_BIG(*) > 1
+    )
+        THROW 52006, 'LGD source contains NULL or duplicate ACCOUNT_ID.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD AS p
+        INNER JOIN basel.vw_PortfolioEL_IRB_LGD AS l
+            ON l.REPORTING_DATE = p.REPORTING_DATE
+           AND l.ACCOUNT_ID = p.ACCOUNT_ID
+        WHERE p.REPORTING_DATE = @ProcessDate
+          AND
+          (
+              l.LGD_BE IS NULL
+              OR l.LGD_DT IS NULL
+              OR l.LGD_BE < 0.0 OR l.LGD_BE > 1.0
+              OR l.LGD_DT < 0.0 OR l.LGD_DT > 1.0
+          )
+    )
+        THROW 52007, 'Matched LGD rows contain missing or invalid LGD values.', 1;
+
+    -- 05. Validate PD-LGD account-level reconciliation.
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD AS p
+        LEFT JOIN basel.vw_PortfolioEL_IRB_LGD AS l
+            ON l.REPORTING_DATE = p.REPORTING_DATE
+           AND l.ACCOUNT_ID = p.ACCOUNT_ID
+        WHERE p.REPORTING_DATE = @ProcessDate
+          AND l.ACCOUNT_ID IS NULL
+    )
+        THROW 52008, 'One or more PD accounts have no matching LGD row.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_LGD AS l
+        LEFT JOIN basel.vw_PortfolioEL_IRB_PD AS p
+            ON p.REPORTING_DATE = l.REPORTING_DATE
+           AND p.ACCOUNT_ID = l.ACCOUNT_ID
+        WHERE l.REPORTING_DATE = @ProcessDate
+          AND p.ACCOUNT_ID IS NULL
+    )
+        THROW 52009, 'One or more LGD accounts have no matching PD row.', 1;
+
+    ;WITH SourceData AS
 (
     SELECT
         p.REPORTING_DATE AS PROCESS_DATE,
