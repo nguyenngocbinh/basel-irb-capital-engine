@@ -13,3 +13,8 @@ Sử dụng thống nhất các trạng thái sau:
 - `DEFERRED`: chủ động đưa ra ngoài phạm vi của giai đoạn triển khai hiện tại.
 
 Không được xem một giả định ở trạng thái đề xuất là methodology đã được phê duyệt.
+
+
+## Regulatory LGD và Collateral
+
+- `regulatory-lgd-collateral-foundation.md`: đặc tả staging và validation foundation. Trạng thái: nền tảng data contract; chưa có regulatory haircut, collateral eligibility hoặc công thức Regulatory LGD được phê duyệt.

@@ -18,7 +18,7 @@ Script `database/reference/001_schema.sql` khởi tạo các schema sau:
 | Schema | Vai trò | Nhóm object hiện có |
 |---|---|---|
 | `irb_ref` | Regulatory/reference data | Schema đã tạo; chưa có reference table trong script hiện tại |
-| `irb_stage` | Tiếp nhận và chuẩn hóa input snapshot | `Exposure`, `PDInput`, `LGDInput`, `CustomerDefault`, `OffBalanceInput` |
+| `irb_stage` | Tiếp nhận và chuẩn hóa input snapshot | `Exposure`, `PDInput`, `LGDInput`, `CustomerDefault`, `OffBalanceInput`, `CollateralInput`, `CollateralAllocationInput`, `RegulatoryLGDInput` |
 | `irb_param` | Parameter và mapping có version | `PDCalibration`, `LGDCalibration`, `CCFMapping` |
 | `irb_calc` | Calculation outputs | Schema đã tạo; calculation objects được bổ sung theo từng module |
 | `irb_control` | Run control và data quality | `EngineRun`, `ValidationIssue` |
@@ -255,8 +255,23 @@ SQL hiện có không cung cấp đủ thông tin để kết luận các nội 
 
 - IRB Engine schemas: `database/reference/001_schema.sql`
 - Exposure/PD/LGD contract của staging: `database/staging/002_input_contract.sql`
-- Off-balance input: `database/staging/003_off_balance_input.sql`
+- Off-balance input: `database/staging/003_off_balance_input.sql`, `010_collateral_input.sql`, `011_collateral_allocation_input.sql`, `012_regulatory_lgd_input.sql`
 - PD/LGD parameter contracts: `database/parameters/003_parameter_contract.sql`
 - CCF mapping: `database/parameters/004_ccf_mapping.sql`
 - Portfolio EL nguồn dữ liệu SQL: SQL do project owner cung cấp trong phiên làm việc; cần lưu script triển khai chính thức vào repository khi được xác nhận.
 
+
+
+### 6.4 Regulatory LGD và Collateral
+
+| Object | Grain | Vai trò |
+|---|---|---|
+| `irb_stage.CollateralInput` | RUN_ID + COLLATERAL_ID | Giá trị tài sản bảo đảm, loại tài sản, ngày định giá, currency và nguồn |
+| `irb_stage.CollateralAllocationInput` | RUN_ID + EXPOSURE_ID + COLLATERAL_ID | Phân bổ collateral đến từng exposure; hỗ trợ một collateral phân bổ cho nhiều exposure |
+| `irb_stage.RegulatoryLGDInput` | RUN_ID + EXPOSURE_ID | Snapshot Regulatory LGD, assignment, collateral treatment, parameter version và rule provenance |
+
+`irb_stage.RegulatoryLGDInput` là contract riêng, không thay thế `irb_stage.LGDInput.LGD_BE/LGD_DT`. Regulatory LGD phải match assignment đang hiệu lực và được phê duyệt trong `irb_param.LGDCalibration`, theo `PARAMETER_VERSION + EXPOSURE_CLASS + ASSIGNMENT_LEVEL + ASSIGNMENT_KEY`.
+
+Procedure `irb_stage.usp_ValidateRegulatoryLGDInputs @RUN_ID` đối chiếu ba input manifests, exposure coverage, approved LGD calibration, valuation date, currency và tổng phân bổ collateral. Allocation amount được lưu theo currency của collateral; chưa có FX conversion hoặc regulatory haircut.
+
+Các bảng này chưa xác định collateral eligibility, haircut, lien priority, guarantee substitution hoặc secured/unsecured LGD floor. Chúng là staging và validation contracts, không phải calculation engine.
