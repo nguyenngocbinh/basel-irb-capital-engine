@@ -50,6 +50,7 @@ BEGIN
           (
               CUSTOMER_ID IS NULL
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
+              OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
               OR TRY_CONVERT(decimal(10,4), CURRENT_GB) IS NULL
               OR TRY_CONVERT(decimal(10,4), CURRENT_GB) NOT IN (0, 1)
               OR TRY_CONVERT(decimal(10,4), DEFAULT_FLAG) IS NULL
@@ -103,7 +104,7 @@ BEGIN
         SELECT 1
         FROM irb_stage.Exposure AS e
         LEFT JOIN #CustomerDefaultSource AS d
-            ON d.CUSTOMER_ID = e.CUSTOMER_ID
+            ON d.CUSTOMER_ID = LTRIM(RTRIM(e.CUSTOMER_ID))
         WHERE e.RUN_ID = @RUN_ID
           AND
           (
