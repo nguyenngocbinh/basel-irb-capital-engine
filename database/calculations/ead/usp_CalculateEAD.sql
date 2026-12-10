@@ -188,6 +188,8 @@ BEGIN
               (
                   c.PRODUCT_TYPE IS NULL
                   OR o.CCF <> c.CCF
+                  OR o.CREDIT_EQUIVALENT_AMOUNT <>
+                        CONVERT(decimal(19,4), ROUND(o.NOMINAL_AMOUNT * c.CCF, 4))
               )
         )
             THROW 52722, 'OffBalanceInput CCF does not match exactly one approved CCF mapping.', 1;
