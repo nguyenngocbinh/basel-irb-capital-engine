@@ -34,17 +34,20 @@ BEGIN
     IF EXISTS
     (
         SELECT 1
-        FROM basel.vw_PortfolioEL_IRB_LGD
-        WHERE REPORTING_DATE >= @PROCESS_DATE
-          AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        FROM basel.vw_PortfolioEL_IRB_LGD l
+        INNER JOIN irb_stage.PDInput p
+          ON p.RUN_ID = @RUN_ID
+         AND p.ACCOUNT_ID = LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID)))
+        WHERE l.REPORTING_DATE >= @PROCESS_DATE
+          AND l.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND
           (
-              ACCOUNT_ID IS NULL
-              OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
-              OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
-              OR LEN(CONVERT(varchar(max), MODEL_NAME)) > 100
-              OR LEN(CONVERT(varchar(max), PREBIN)) > 100
-              OR LEN(CONVERT(varchar(max), REBIN)) > 100
+              l.ACCOUNT_ID IS NULL
+              OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID))), '') IS NULL
+              OR LEN(CONVERT(varchar(max), l.ACCOUNT_ID)) > 100
+              OR LEN(CONVERT(varchar(max), l.MODEL_NAME)) > 100
+              OR LEN(CONVERT(varchar(max), l.PREBIN)) > 100
+              OR LEN(CONVERT(varchar(max), l.REBIN)) > 100
           )
     )
         THROW 52435, 'LGD source contains NULL account identifiers or values exceeding staging column lengths.', 1;
@@ -57,9 +60,12 @@ BEGIN
         TRY_CONVERT(decimal(19,12), LGD_BE) AS LGD_BE,
         TRY_CONVERT(decimal(19,12), LGD_DT) AS LGD_DT
     INTO #LGDSource
-    FROM basel.vw_PortfolioEL_IRB_LGD
-    WHERE REPORTING_DATE >= @PROCESS_DATE
-      AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    FROM basel.vw_PortfolioEL_IRB_LGD l
+    INNER JOIN irb_stage.PDInput p
+      ON p.RUN_ID = @RUN_ID
+     AND p.ACCOUNT_ID = LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID)))
+    WHERE l.REPORTING_DATE >= @PROCESS_DATE
+      AND l.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
     IF EXISTS
     (
@@ -95,12 +101,12 @@ BEGIN
             MODEL_NAME, PREBIN, REBIN, LGD_BE, LGD_DT, SOURCE_SYSTEM, SOURCE_RECORD_ID
         )
         SELECT
-            @RUN_ID, @PROCESS_DATE, COALESCE(p.EXPOSURE_ID, l.ACCOUNT_ID),
+            @RUN_ID, @PROCESS_DATE, p.EXPOSURE_ID,
             l.ACCOUNT_ID, p.CUSTOMER_ID,
             l.MODEL_NAME, l.PREBIN, l.REBIN, l.LGD_BE, l.LGD_DT,
             'PORTFOLIO_EL', l.ACCOUNT_ID
         FROM #LGDSource l
-        LEFT JOIN irb_stage.PDInput p
+        INNER JOIN irb_stage.PDInput p
           ON p.RUN_ID=@RUN_ID AND p.ACCOUNT_ID=l.ACCOUNT_ID;
 
         IF EXISTS (SELECT 1 FROM irb_control.RunInputManifest WHERE RUN_ID=@RUN_ID AND INPUT_NAME='LGD_INPUT')
