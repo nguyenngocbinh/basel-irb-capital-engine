@@ -17,7 +17,6 @@ BEGIN
         @UPDATED_EXPOSURE_COUNT bigint,
         @RAW_SOURCE_ROW_COUNT bigint,
         @VALID_SOURCE_ROW_COUNT bigint,
-        @INVALID_FLAG_ROW_COUNT bigint,
         @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_CustomerDefaultSource';
 
     IF @RUN_ID IS NULL
@@ -52,18 +51,6 @@ BEGIN
         (
             CASE
                 WHEN TRY_CONVERT(float, CURRENT_GB) IN (0, 1)
-                 AND TRY_CONVERT(float, DEFAULT_FLAG) IN (0, 1)
-                THEN CONVERT(bigint, 1)
-                ELSE CONVERT(bigint, 0)
-            END
-        ),
-        @INVALID_FLAG_ROW_COUNT = SUM
-        (
-            CASE
-                WHEN TRY_CONVERT(float, CURRENT_GB) NOT IN (0, 1)
-                  OR TRY_CONVERT(float, DEFAULT_FLAG) NOT IN (0, 1)
-                  OR CURRENT_GB IS NULL
-                  OR DEFAULT_FLAG IS NULL
                 THEN CONVERT(bigint, 1)
                 ELSE CONVERT(bigint, 0)
             END
@@ -76,7 +63,7 @@ BEGIN
         THROW 52214, 'Customer default raw source has no rows for the EngineRun PROCESS_DATE. Check source snapshot date.', 1;
 
     IF @VALID_SOURCE_ROW_COUNT = 0
-        THROW 52215, 'Customer default source rows exist for PROCESS_DATE, but no rows have valid CURRENT_GB and DEFAULT_FLAG values in {0,1}.', 1;
+        THROW 52215, 'Customer default source rows exist for PROCESS_DATE, but no rows have CURRENT_GB in the supported {0,1} domain.', 1;
 
     IF EXISTS
     (
