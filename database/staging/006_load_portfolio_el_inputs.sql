@@ -55,7 +55,7 @@ BEGIN
         SELECT ACCOUNT_ID
         FROM irb_stage.Exposure
         WHERE RUN_ID = @RUN_ID
-        GROUP BY ACCOUNT_ID
+        GROUP BY LTRIM(RTRIM(ACCOUNT_ID))
         HAVING COUNT_BIG(*) > 1
     )
         THROW 52407, 'Portfolio EL adapter requires one staged EXPOSURE per ACCOUNT_ID in a run.', 1;
@@ -190,7 +190,7 @@ BEGIN
         FROM #PDSource AS p
         LEFT JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = @RUN_ID
-           AND e.ACCOUNT_ID = p.ACCOUNT_ID
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID
         WHERE e.EXPOSURE_ID IS NULL
     )
         THROW 52415, 'PD source contains accounts without a staged Exposure.', 1;
@@ -232,7 +232,7 @@ BEGIN
         FROM #PDSource AS p
         INNER JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = @RUN_ID
-           AND e.ACCOUNT_ID = p.ACCOUNT_ID
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID
         WHERE e.CUSTOMER_ID IS NOT NULL
           AND LTRIM(RTRIM(e.CUSTOMER_ID)) <> LTRIM(RTRIM(p.CUSTOMER_ID))
     )
@@ -244,7 +244,7 @@ BEGIN
         FROM #PDSource AS p
         INNER JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = @RUN_ID
-           AND e.ACCOUNT_ID = p.ACCOUNT_ID
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID
         WHERE e.POOL_NAME IS NOT NULL
           AND e.POOL_NAME <> p.POOL_NAME
     )
@@ -281,7 +281,7 @@ BEGIN
         FROM #PDSource AS p
         INNER JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = @RUN_ID
-           AND e.ACCOUNT_ID = p.ACCOUNT_ID;
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID;
 
         INSERT INTO irb_stage.LGDInput
         (
@@ -304,7 +304,7 @@ BEGIN
         FROM #LGDSource AS l
         INNER JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = @RUN_ID
-           AND e.ACCOUNT_ID = l.ACCOUNT_ID;
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = l.ACCOUNT_ID;
 
         IF EXISTS
         (
