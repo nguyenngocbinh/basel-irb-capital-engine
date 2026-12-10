@@ -55,6 +55,8 @@ BEGIN
         POOL_NAME varchar(100) NOT NULL,
         EXPOSURE_CLASS varchar(30) NOT NULL,
         DEFAULT_FLAG bit NOT NULL,
+        CURRENCY_CODE char(3) NOT NULL,
+        EAD_TOTAL decimal(28,4) NOT NULL,
         PD_SOURCE decimal(19,12) NOT NULL,
         PD_FLOOR decimal(19,12) NULL,
         PD_IRB decimal(19,12) NOT NULL,
@@ -64,8 +66,16 @@ BEGIN
         CONDITIONAL_PD_99_9 decimal(19,12) NULL,
         EL_RATE_BE decimal(19,12) NOT NULL,
         EL_RATE_DT decimal(19,12) NOT NULL,
+        VAR_RATE_99_9_BE decimal(19,12) NOT NULL,
+        VAR_RATE_99_9_DT decimal(19,12) NOT NULL,
         UL_RATE_99_9_BE decimal(19,12) NULL,
         UL_RATE_99_9_DT decimal(19,12) NULL,
+        EL_AMOUNT_BE decimal(28,4) NOT NULL,
+        EL_AMOUNT_DT decimal(28,4) NOT NULL,
+        VAR_AMOUNT_99_9_BE decimal(28,4) NOT NULL,
+        VAR_AMOUNT_99_9_DT decimal(28,4) NOT NULL,
+        UL_AMOUNT_99_9_BE decimal(28,4) NULL,
+        UL_AMOUNT_99_9_DT decimal(28,4) NULL,
         METHODOLOGY_VERSION varchar(30) NOT NULL,
         PARAMETER_VERSION varchar(30) NOT NULL,
         CALCULATED_AT datetime2(0) NOT NULL CONSTRAINT DF_VasicekRiskAnalytics_CalculatedAt DEFAULT SYSUTCDATETIME(),
@@ -74,11 +84,23 @@ BEGIN
         CONSTRAINT CK_VasicekRiskAnalytics_PD CHECK (PD_SOURCE BETWEEN 0 AND 1 AND PD_IRB BETWEEN 0 AND 1),
         CONSTRAINT CK_VasicekRiskAnalytics_LGD_BE CHECK (LGD_BE_SOURCE BETWEEN 0 AND 1.05),
         CONSTRAINT CK_VasicekRiskAnalytics_LGD_DT CHECK (LGD_DT_SOURCE BETWEEN 0 AND 1.05),
-        CONSTRAINT CK_VasicekRiskAnalytics_Correlation CHECK (ASSET_CORRELATION IS NULL OR ASSET_CORRELATION > 0 AND ASSET_CORRELATION < 1)
+        CONSTRAINT CK_VasicekRiskAnalytics_Correlation CHECK (ASSET_CORRELATION IS NULL OR ASSET_CORRELATION > 0 AND ASSET_CORRELATION < 1),
+        CONSTRAINT CK_VasicekRiskAnalytics_Amounts CHECK
+        (
+            EAD_TOTAL >= 0
+            AND EL_AMOUNT_BE >= 0
+            AND EL_AMOUNT_DT >= 0
+            AND VAR_AMOUNT_99_9_BE >= 0
+            AND VAR_AMOUNT_99_9_DT >= 0
+            AND (UL_AMOUNT_99_9_BE IS NULL OR UL_AMOUNT_99_9_BE >= 0)
+            AND (UL_AMOUNT_99_9_DT IS NULL OR UL_AMOUNT_99_9_DT >= 0)
+        )
     );
 
     CREATE INDEX IX_VasicekRiskAnalytics_Portfolio
         ON irb_calc.VasicekRiskAnalytics (RUN_ID, EXPOSURE_CLASS, POOL_NAME)
-        INCLUDE (DEFAULT_FLAG, PD_IRB, EL_RATE_BE, EL_RATE_DT, UL_RATE_99_9_BE, UL_RATE_99_9_DT);
+        INCLUDE (DEFAULT_FLAG, PD_IRB, EAD_TOTAL, EL_AMOUNT_BE, EL_AMOUNT_DT,
+                 VAR_AMOUNT_99_9_BE, VAR_AMOUNT_99_9_DT,
+                 UL_AMOUNT_99_9_BE, UL_AMOUNT_99_9_DT);
 END;
 GO
