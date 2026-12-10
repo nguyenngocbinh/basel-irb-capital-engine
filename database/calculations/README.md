@@ -9,6 +9,7 @@ Thiết kế contract ban đầu tách biệt các nội dung:
 - Performing exposure.
 - Defaulted exposure.
 - EL và capital rate.
-- EAD và RWA: để ở giai đoạn triển khai sau.
+- EAD foundation: `irb_calc.usp_CalculateEAD`, tổng hợp on-balance và CCF-converted off-balance theo exposure.
+- RWA và các điều chỉnh regulatory EAD đầy đủ vẫn ở giai đoạn triển khai sau.
 
 Mỗi procedure phải nhận `RUN_ID` tường minh, sử dụng một input snapshot bất biến và ghi output có thể tái lập dựa trên methodology version và parameter version đã lưu.

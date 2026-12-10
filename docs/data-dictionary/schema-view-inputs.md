@@ -212,6 +212,19 @@ Adapter Portfolio EL hiện kiểm soát quan hệ một-một giữa `ACCOUNT_I
 
 Staging `irb_stage.LGDInput` cho phép `LGD_BE` và `LGD_DT` trong khoảng [0, 1.05], đồng bộ với range được chấp nhận ở Portfolio EL source. Giá trị này chỉ mô tả contract của source measure; không đồng nghĩa LGD vượt 1.00 đã được phê duyệt là Regulatory LGD.
 
+### 6.3 EAD staging và output
+
+| Object | Grain | Vai trò |
+|---|---|---|
+| `irb_stage.OffBalanceInput` | RUN_ID + SOURCE_RECORD_ID | Off-balance contract, nominal amount, CCF, credit equivalent và currency |
+| `irb_calc.EADResult` | RUN_ID + EXPOSURE_ID | On-balance EAD, off-balance nominal, off-balance credit equivalent và total EAD |
+
+`irb_calc.usp_CalculateEAD @RUN_ID` tổng hợp `Exposure.OUTSTANDING_BALANCE` với tổng `OffBalanceInput.CREDIT_EQUIVALENT_AMOUNT` theo account. Mỗi run phải có `RunInputManifest.INPUT_NAME = 'OFF_BALANCE_INPUT'`, kể cả khi số dòng bằng 0.
+
+Off-balance CCF phải đối chiếu với `irb_param.CCFMapping` đã phê duyệt và `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`. Currency của từng off-balance record phải khớp currency của exposure. Nếu source không cung cấp currency, không được tự gán currency mặc định.
+
+EAD output hiện là foundation calculation; chưa bao gồm đầy đủ các điều chỉnh regulatory như CRM, collateral, netting, accrued interest hoặc default-specific treatment.
+
 ## 7. Các kiểm soát chất lượng dữ liệu và đối soát cần bổ sung
 
 Trước khi dùng dữ liệu trong calculation run, cần có các kiểm soát tối thiểu:
