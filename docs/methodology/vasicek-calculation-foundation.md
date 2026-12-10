@@ -35,12 +35,14 @@ Các cột UL là Vasicek analytical component. Không sử dụng trực tiếp
 
 ## 6. Triển khai
 
-Chạy theo thứ tự:
+Thứ tự triển khai và thực thi đầy đủ được mô tả tại [Run-based Vasicek pipeline](run-based-vasicek-pipeline.md). Các object chính:
 
 1. `database/reference/001_schema.sql`
-2. Các script staging và parameter hiện có.
+2. Các contract trong `database/staging` và `database/parameters`.
 3. `database/parameters/005_pd_floor.sql`
 4. `database/controls/005_run_manifest_and_result.sql`
-5. `tests/sql/vasicek/04_test_calculation_foundation.sql`
+5. `database/controls/006_lgd_input_range_1_05.sql` đối với database đã triển khai staging contract cũ.
+6. Các loader `usp_LoadCustomerDefault`, `usp_LoadPortfolioELInputs`.
+7. `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`.
 
-Các script mới có kiểm tra tồn tại object để hỗ trợ triển khai lặp. Cần chạy integration test trên SQL Server test database trước khi triển khai môi trường nghiệp vụ.
+Cần chạy SQL contract tests và integration tests trên SQL Server test database trước khi triển khai môi trường nghiệp vụ. Việc review source code không thay thế kiểm thử thực thi trên database có đủ source views và quyền truy cập.
