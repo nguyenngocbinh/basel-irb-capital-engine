@@ -7,16 +7,18 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 ## 2. Thứ tự nạp dữ liệu
 
 1. Tạo bản ghi `irb_control.EngineRun` với `PROCESS_DATE`, `METHODOLOGY_VERSION` và `PARAMETER_VERSION`.
-2. Nạp `irb_stage.Exposure`.
+2. Chạy `irb_stage.usp_LoadExposure @RUN_ID` để tạo Exposure từ chính population của `basel.vw_PortfolioEL_IRB_PD` thông qua `irb_stage.vw_ExposureSource`. PD là master population; Exposure không được tạo bằng cách INNER JOIN làm giảm tập PD.
 3. Cài đặt `irb_stage.vw_CustomerDefaultSource` và chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID`. View chỉ lấy các bản ghi có `CURRENT_GB` và `DEFAULT_FLAG` thuộc miền `{0, 1}`; loader vẫn kiểm tra định danh khách hàng, trùng `PROCESS_DATE + CUSTOMER_ID` và khả năng mapping với Exposure.
-4. Chạy `irb_stage.usp_LoadPortfolioELInputs @RUN_ID` để nạp PD/LGD từ hai view Portfolio EL vào `irb_stage.PDInput` và `irb_stage.LGDInput`.
-5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
-6. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
-7. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
-8. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
-9. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
-10. Chạy validation của run.
-11. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
+4. Chạy `irb_stage.usp_LoadPDInput @RUN_ID` để nạp PD vào `irb_stage.PDInput`.
+5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader giữ cả LGD account không thuộc PD (dùng `EXPOSURE_ID = ACCOUNT_ID` làm khóa staging tạm) để validation phát hiện extra account, không làm mất dấu dữ liệu nguồn.
+6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát population PD, Exposure và LGD.
+7. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
+8. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
+9. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
+10. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
+11. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
+12. Chạy các validation còn lại của run.
+13. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
 
 ## 3. Mapping PD/LGD
 
@@ -34,7 +36,7 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 | `MODEL_NAME`, `PREBIN`, `REBIN` | Các trường cùng tên trong `LGDInput` |
 | `LGD_BE`, `LGD_DT` | `LGD_BE`, `LGD_DT` |
 
-Adapter hiện yêu cầu quan hệ một-một giữa `ACCOUNT_ID` và `EXPOSURE_ID` trong một run. Nếu một account có nhiều exposure, loader dừng thay vì tự chọn hoặc nhân bản dữ liệu. Khi source grain được xác nhận là một-nhiều, cần thiết kế mapping facility/exposure riêng.
+PD là master population. `Exposure` được load từ PD-derived `vw_ExposureSource`, không INNER JOIN với PD lần thứ hai. Adapter hiện yêu cầu quan hệ một-một giữa `ACCOUNT_ID` và `EXPOSURE_ID` trong một run. Nếu một account có nhiều exposure, loader dừng thay vì tự chọn hoặc nhân bản dữ liệu. Khi source grain được xác nhận là một-nhiều, cần thiết kế mapping facility/exposure riêng.
 
 LGD source được kiểm tra trong khoảng `[0, 1.05]` theo contract hiện hành của Portfolio EL. Đây là source-data range, không phải kết luận rằng mọi giá trị LGD trên 1.00 đều là Regulatory LGD hợp lệ.
 
@@ -103,8 +105,11 @@ Các trường LGD được đặt tên là source measure; không đồng nhấ
 ## 8. Lệnh thực thi
 
 ```sql
+EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
+EXEC irb_stage.usp_LoadPDInput @RUN_ID = 1;
+EXEC irb_stage.usp_LoadLGDInput @RUN_ID = 1;
+EXEC irb_stage.usp_ValidatePortfolioELInputs @RUN_ID = 1;
 EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
-EXEC irb_stage.usp_LoadPortfolioELInputs @RUN_ID = 1;
 
 EXEC irb_calc.usp_CalculateEAD @RUN_ID = 1;
 EXEC basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID = 1;
