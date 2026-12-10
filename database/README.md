@@ -33,4 +33,8 @@ Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định k�
 7. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
 8. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
 
-Migration giữ các kết quả Vasicek lịch sử; các cột EAD/amount của những run cũ được để NULL vì không tự suy diễn lại EAD từ nguồn hiện tại.
+## Migration parameter và Regulatory LGD
+
+Với database đã triển khai trước thay đổi này, đánh giá và chạy `database/migrations/015_parameter_contract_lgd_range.sql` sau khi backup. Migration dừng nếu `PDCalibration.PD_FLOOR` đang chứa giá trị; cần export/đối soát dữ liệu đó trước khi chạy, không tự động chuyển sang `PDFloor` vì hai bảng có grain và assignment contract khác nhau.
+
+`LGDCalibration` hiện được dùng bởi Regulatory LGD validator để kiểm tra assignment; Vasicek calculation vẫn đọc `LGDInput.LGD_BE` và `LGD_DT`. `PDCalibration` hiện là registry chưa được runtime procedure sử dụng; `PDFloor` mới là nguồn PD floor runtime duy nhất.
