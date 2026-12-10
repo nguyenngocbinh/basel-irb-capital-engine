@@ -2,48 +2,134 @@
 
 ## 1. Mục đích và phạm vi
 
-Tài liệu này mô tả hai lớp thông tin cần được phân biệt trong Basel IRB Capital Engine:
+Tài liệu này phân biệt ba lớp thông tin:
 
-1. **data contract của IRB Engine**: schema và bảng staging/parameter đã được định nghĩa trong repository.
-2. **luồng tích hợp dữ liệu nguồn Portfolio EL**: các nguồn PD/LGD và view phục vụ phép tính Expected Loss toàn danh mục (Portfolio EL) được cung cấp trong SQL nghiệp vụ đính kèm.
+1. **Database metadata thực tế**: schema, table, procedure, function và view được xác nhận từ truy vấn catalog trên database triển khai.
+2. **DDL trong repository**: object được định nghĩa bởi script cài đặt mới và migration.
+3. **Luồng tích hợp Portfolio EL**: nguồn PD/LGD và view được mô tả trong SQL nghiệp vụ.
 
-Portfolio EL hiện là một luồng phân tích EL dựa trên PD BASE (TTC) và LGD BE/DT. Đây không phải là bằng chứng rằng các bảng nguồn nằm trong repository hoặc đã được triển khai đồng nhất trên mọi môi trường. Cần xác nhận metadata thực tế tại database đích trước khi triển khai.
+Metadata thực tế được đối chiếu theo kết quả catalog do project owner cung cấp ngày 10/12/2026. Đây là snapshot tại một database/môi trường cụ thể, không phải cam kết mọi môi trường đều có cùng trạng thái.
 
-## 2. Database và schema
+## 2. Schema triển khai thực tế
 
-### 2.1 Schema trong IRB Engine
+Truy vấn `sys.schemas` xác nhận sáu schema sau đang tồn tại:
 
-Script `database/reference/001_schema.sql` khởi tạo các schema sau:
+| Schema | Vai trò |
+|---|---|
+| `irb_ref` | Regulatory/reference data |
+| `irb_stage` | Tiếp nhận và chuẩn hóa input snapshot |
+| `irb_param` | Parameter và mapping có version |
+| `irb_calc` | Calculation outputs |
+| `irb_control` | Run control, manifests và validation |
+| `basel_irb` | Basel IRB Vasicek analytics |
 
-| Schema | Vai trò | Nhóm object hiện có |
+### 2.1 Inventory object xác nhận từ `sys.objects`
+
+Bảng dưới đây là inventory object thực tế theo kết quả truy vấn catalog được cung cấp; không phải danh sách suy ra từ DDL.
+
+| Schema | Object | Loại |
 |---|---|---|
-| `irb_ref` | Regulatory/reference data | Schema đã tạo; chưa có reference table trong script hiện tại |
-| `irb_stage` | Tiếp nhận và chuẩn hóa input snapshot | `Exposure`, `PDInput`, `LGDInput`, `CustomerDefault`, `OffBalanceInput`, `CollateralInput`, `CollateralAllocationInput`, `RegulatoryLGDInput` |
-| `irb_param` | Parameter và mapping có version | `PDCalibration`, `LGDCalibration`, `CCFMapping` |
-| `irb_calc` | Calculation outputs | Schema đã tạo; calculation objects được bổ sung theo từng module |
-| `irb_control` | Run control và data quality | `EngineRun`, `ValidationIssue` |
+| `basel_irb` | `fn_NormalCdf` | SQL_SCALAR_FUNCTION |
+| `basel_irb` | `fn_NormalInverse` | SQL_SCALAR_FUNCTION |
+| `basel_irb` | `SP_LOAD_CUST_RATING_ECL_ACCOUNT` | SQL_STORED_PROCEDURE |
+| `basel_irb` | `usp_CalculateVasicekRiskAnalytics` | SQL_STORED_PROCEDURE |
+| `basel_irb` | `PoolParameter` | USER_TABLE |
+| `basel_irb` | `TBL_MAN_CUST_RATING_ECL_ACCOUNT` | USER_TABLE |
+| `basel_irb` | `VasicekAccountResult` | USER_TABLE |
+| `basel_irb` | `vw_VasicekAccountResult` | VIEW |
+| `basel_irb` | `vw_VasicekPortfolioSummary` | VIEW |
+| `irb_calc` | `usp_CalculateEAD` | SQL_STORED_PROCEDURE |
+| `irb_calc` | `EADResult` | USER_TABLE |
+| `irb_calc` | `VasicekRiskAnalytics` | USER_TABLE |
+| `irb_control` | `EngineRun` | USER_TABLE |
+| `irb_control` | `RunInputManifest` | USER_TABLE |
+| `irb_control` | `RunParameterManifest` | USER_TABLE |
+| `irb_control` | `ValidationIssue` | USER_TABLE |
+| `irb_param` | `CCFMapping` | USER_TABLE |
+| `irb_param` | `LGDCalibration` | USER_TABLE |
+| `irb_param` | `PDCalibration` | USER_TABLE |
+| `irb_param` | `PDFloor` | USER_TABLE |
+| `irb_stage` | `usp_LoadCustomerDefault` | SQL_STORED_PROCEDURE |
+| `irb_stage` | `usp_LoadPortfolioELInputs` | SQL_STORED_PROCEDURE |
+| `irb_stage` | `CustomerDefault` | USER_TABLE |
+| `irb_stage` | `Exposure` | USER_TABLE |
+| `irb_stage` | `LGDInput` | USER_TABLE |
+| `irb_stage` | `OffBalanceInput` | USER_TABLE |
+| `irb_stage` | `PDInput` | USER_TABLE |
 
-Các schema này thuộc database cài đặt Basel IRB Engine. Tên database vật lý phụ thuộc môi trường triển khai.
+Tại snapshot này, query không trả về object thuộc `irb_ref`. Điều đó không có nghĩa schema chưa tồn tại; chỉ có nghĩa không có object thuộc các loại được lọc trong query được liệt kê ở kết quả cung cấp.
 
-### 2.2 Schema nguồn Portfolio EL
+### 2.2 Đối chiếu object theo schema
 
-SQL nghiệp vụ được cung cấp tham chiếu các database/schema nguồn sau:
+| Schema | Object từ DDL/repository hoặc inventory dự kiến | Kết quả snapshot |
+|---|---|---|
+| `irb_ref` | Schema khởi tạo | Schema có; không có object trong kết quả lọc |
+| `irb_stage` | Exposure, PDInput, LGDInput, CustomerDefault, OffBalanceInput, các loader | 5 table và 2 procedure được liệt kê |
+| `irb_param` | PDCalibration, LGDCalibration, CCFMapping, PDFloor | Đủ 4 table được liệt kê |
+| `irb_calc` | EADResult, VasicekRiskAnalytics, usp_CalculateEAD | Đủ 2 table và 1 procedure được liệt kê |
+| `irb_control` | EngineRun, RunInputManifest, RunParameterManifest, ValidationIssue | Đủ 4 table được liệt kê |
+| `basel_irb` | Vasicek functions, procedures, result tables và views | 2 functions, 2 procedures, 3 tables, 2 views được liệt kê |
+
+**Collateral chưa được triển khai trong phạm vi database hiện tại.** Các object `CollateralInput`, `CollateralAllocationInput`, `RegulatoryLGDInput` và `usp_ValidateRegulatoryLGDInputs` mới là phần thiết kế/DDL trong repository, chưa phải chức năng runtime đã triển khai. Không đưa các object này vào danh sách chức năng đang vận hành và không giả định đã có collateral calculation, allocation hoặc CRM treatment. Khi triển khai cần có migration/DDL, loader, validation, calculation logic và integration tests riêng.
+
+Tương tự, DDL khởi tạo tạo `basel_irb` objects trong các script/module riêng; schema này không được liệt kê trong `database/reference/001_schema.sql` tại phiên bản đã đối chiếu. Việc schema tồn tại trong database hiện tại đã được xác nhận độc lập bởi metadata.
+
+## 3. Parameter contract và cách sử dụng thực tế
+
+### 3.1 PD floor và PDCalibration
+
+`irb_param.PDFloor` là nguồn PD floor runtime duy nhất. Procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` đọc bảng này, kiểm tra hiệu lực, approval status và đối chiếu `RunParameterManifest` trước khi áp dụng floor.
+
+`irb_param.PDCalibration` hiện là calibration registry, lưu thông tin theo assignment gồm `PD_RAW`, `PD_REGULATORY`, calibration basis và evidence. Theo code hiện tại được đối chiếu, chưa có loader hoặc calculation procedure sử dụng bảng này làm runtime input. Việc bảng tồn tại trong metadata không đồng nghĩa bảng đang tham gia calculation.
+
+Không lưu hoặc duy trì một nguồn `PD_FLOOR` thứ hai trong `PDCalibration`. Migration 015 đã chuẩn hóa DDL mới theo nguyên tắc này. Nếu database hiện hữu có cột legacy `PD_FLOOR`, phải kiểm tra và đối soát dữ liệu trước khi chạy migration; migration chủ động dừng nếu cột còn giá trị khác NULL.
+
+### 3.2 LGDCalibration và LGDInput
+
+Hai bảng có vai trò khác nhau:
+
+| Object | Vai trò | Consumer đã xác định |
+|---|---|---|
+| `irb_param.LGDCalibration` | Registry của approved LGD assignment, bao gồm Regulatory LGD, hiệu lực, collateral treatment và evidence | `irb_stage.usp_ValidateRegulatoryLGDInputs` |
+| `irb_stage.LGDInput` | Snapshot LGD_BE và LGD_DT theo exposure/run, dùng cho Vasicek calculation | `basel_irb.usp_CalculateVasicekRiskAnalytics` |
+
+Vasicek procedure hiện không đọc `LGDCalibration`; calculation sử dụng `LGDInput.LGD_BE` và `LGDInput.LGD_DT`.
+
+Validator Regulatory LGD đối chiếu `RegulatoryLGDInput` với approved assignment trong `LGDCalibration`. Đây là validation contract, không phải procedure tự tính hoặc sinh Regulatory LGD từ LGD BE/DT.
+
+### 3.3 CHECK constraints LGDCalibration
+
+Theo DDL chuẩn và migration 014, ba constraint có miền dữ liệu:
+
+| Constraint | Điều kiện |
+|---|---|
+| `CK_LGDCalibration_BE` | `LGD_BE >= 0 AND LGD_BE <= 1.05` |
+| `CK_LGDCalibration_DT` | `LGD_DT >= 0 AND LGD_DT <= 1.05` |
+| `CK_LGDCalibration_Regulatory` | NULL hoặc giá trị từ 0 đến 1.05 |
+
+Kết quả truy vấn catalog ngày 10/12/2026 xác nhận cả ba constraint đang áp dụng đúng miền [0, 1.05]. Cả ba đều có `is_disabled = 0` và `is_not_trusted = 0`, nghĩa là constraint đang được bật và được SQL Server tin cậy.
+
+Giới hạn 1.05 là data contract của model/input hiện tại, không tự động xác nhận mọi giá trị trên 1.00 là regulatory-eligible hoặc đã được phê duyệt.
+
+## 4. Schema và object nguồn Portfolio EL
+
+SQL nghiệp vụ được cung cấp tham chiếu các nguồn dữ liệu sau:
 
 | Database | Schema | Object | Vai trò |
 |---|---|---|---|
-| `IRB_MHRR` | `pd` | `TBL_MAN_FACILITY_RATING_ECL` | PD ở assignment ở cấp facility/account |
-| `IFRS9_ECL` | `basel_irb` | `TBL_MAN_CUST_RATING_ECL_ACCOUNT` | PD ở rating ở cấp customer/account |
+| `IRB_MHRR` | `pd` | `TBL_MAN_FACILITY_RATING_ECL` | PD ở assignment cấp facility/account |
+| `IFRS9_ECL` | `basel_irb` | `TBL_MAN_CUST_RATING_ECL_ACCOUNT` | PD ở rating cấp customer/account |
 | `IRB_MHRR` | `lgd` | `irb_tt14_nhnn_lgd_upload` | LGD Retail và các model được lọc |
 | `IFRS9_PROVISIONAL` | `dbo` | `irb_lgd_upload` | LGD Corporate secured/unsecured |
-| `DEFAULT` | `dbo` | `ODR_CONTRACT_LEVEL_ECL` | Dư nợ dùng để bổ sung OS_AMOUNT ở bảng tổng hợp |
+| `DEFAULT` | `dbo` | `ODR_CONTRACT_LEVEL_ECL` | Dư nợ phục vụ tổng hợp |
 
-Đây là tham chiếu đến nguồn dữ liệu theo SQL được cung cấp. Chưa có DDL hoặc metadata đầy đủ để xác nhận kiểu dữ liệu, khả năng nhận giá trị NULL, index và quyền sở hữu vật lý của các bảng nguồn.
+Đây là tham chiếu theo SQL nghiệp vụ. Chưa có DDL/metadata đầy đủ để xác nhận kiểu dữ liệu, nullability, index và quyền sở hữu vật lý của các nguồn này.
 
-## 3. Lớp View phục vụ Portfolio EL
+## 5. View và đầu ra Portfolio EL
 
-Các view dưới đây được định nghĩa trong schema `basel` của database chạy Portfolio EL SQL.
+Các view dưới đây được định nghĩa trong schema `basel` của database chạy Portfolio EL SQL; chúng không nằm trong inventory schema IRB Engine ở mục 2, trừ khi được triển khai bổ sung độc lập.
 
-### 3.1 View đầu vào
+### 5.1 View đầu vào
 
 #### `basel.vw_PortfolioEL_IRB_PD`
 
@@ -60,22 +146,18 @@ Hợp nhất hai nguồn PD bằng `UNION ALL`.
 | `BUCKET`, `BUCKET_DESC` | Bucket thông tin |
 | `PD_TTC` | PD nguồn, alias từ `PD` |
 
-Nguồn thứ nhất là facility rating trong `IRB_MHRR.pd.TBL_MAN_FACILITY_RATING_ECL`; nguồn thứ hai là customer rating trong `IFRS9_ECL.basel_irb.TBL_MAN_CUST_RATING_ECL_ACCOUNT`.
-
-**Điểm kiểm soát:** do sử dụng `UNION ALL`, hai nguồn phải không tạo bản ghi trùng `ACCOUNT_ID` trong cùng `REPORTING_DATE`. Nếu một account xuất hiện ở cả hai nguồn, cần xác định thứ tự ưu tiên/quyền sở hữu dữ liệu ở hệ thống nguồn; không tự động loại trùng tại view.
+Do sử dụng `UNION ALL`, phải kiểm soát trùng `ACCOUNT_ID` trong cùng `REPORTING_DATE` giữa hai nguồn. Không tự động loại trùng tại view khi chưa có quy tắc ưu tiên nguồn.
 
 #### `basel.vw_PortfolioEL_IRB_LGD`
 
 Hợp nhất hai nguồn LGD:
 
-- `IRB_MHRR.lgd.irb_tt14_nhnn_lgd_upload`: lọc các `MODEL_NAME` gồm Autoloan, Consumer lending - secured/unsecured, Creditcard, Mortgage, Others và Overdraft. `calibration_lgd` được alias thành `LGD_BE`; `downturn_lgd` thành `LGD_DT`.
-- `IFRS9_PROVISIONAL.dbo.irb_lgd_upload`: lọc `MODEL_NAME` = Corp - secured hoặc Corp - unsecured. `calibration_lgd` được alias thành `LGD_BE`; `LGD` được alias thành `LGD_DT`.
+- `IRB_MHRR.lgd.irb_tt14_nhnn_lgd_upload`: các model Retail được chọn; `calibration_lgd` thành `LGD_BE`, `downturn_lgd` thành `LGD_DT`.
+- `IFRS9_PROVISIONAL.dbo.irb_lgd_upload`: `MODEL_NAME` Corp - secured hoặc Corp - unsecured; `calibration_lgd` thành `LGD_BE`, `LGD` thành `LGD_DT`.
 
-View giữ thêm `MODEL_NAME`, `MODUL`, `PREBIN`, `REBIN` để truy vết phân nhóm/mô hình LGD.
+View giữ `MODEL_NAME`, `MODUL`, `PREBIN`, `REBIN` để truy vết. Cần xác minh định nghĩa downturn LGD giữa hai nguồn trước khi so sánh hoặc gộp.
 
-**Điểm kiểm soát:** cần bảo đảm tính duy nhất theo `REPORTING_DATE + ACCOUNT_ID` cho các account liên quan. Không được mặc định `LGD_DT` trong hai nguồn dữ liệu có cùng định nghĩa nếu chưa xác nhận methodology/nguồn dữ liệu mapping.
-
-### 3.2 View đầu ra và phân tích
+### 5.2 View đầu ra và phân tích
 
 | View | Grain | Nội dung |
 |---|---|---|
@@ -86,192 +168,88 @@ View giữ thêm `MODEL_NAME`, `MODUL`, `PREBIN`, `REBIN` để truy vết phân
 | `basel.vw_PortfolioEL_Summary_ByRating` | PROCESS_DATE + POOL_NAME + RATING | Summary theo rating |
 | `basel.vw_PortfolioEL_Summary_ByPoolBucketRating` | PROCESS_DATE + POOL_NAME + BUCKET + RATING | Summary theo pool/bucket/rating |
 | `basel.vw_PortfolioEL_Summary_ByPoolBucketRating_OS` | PROCESS_DATE + POOL_NAME + BUCKET + RATING | Summary theo pool/bucket/rating, kèm OS_AMOUNT |
-| `basel.vw_PortfolioEL_Default_Summary` | PROCESS_DATE + POOL_NAME | Riêng account có rating Default |
-| `basel.vw_PortfolioEL_Summary_LGD_Sensitivity` | PROCESS_DATE + POOL_NAME | Chênh lệch và tỷ lệ EL_DT so với EL_BE |
+| `basel.vw_PortfolioEL_Default_Summary` | PROCESS_DATE + POOL_NAME | Riêng account rating Default |
+| `basel.vw_PortfolioEL_Summary_LGD_Sensitivity` | PROCESS_DATE + POOL_NAME | Chênh lệch EL_DT so với EL_BE |
 
-### 3.3 Bảng đầu ra
+### 5.3 Bảng đầu ra
 
 #### `basel.PortfolioEL_Account`
 
 Grain: một bản ghi cho mỗi `PROCESS_DATE + ACCOUNT_ID`.
 
-Nhóm cột:
+Nhóm cột gồm định danh, phân khúc, PD/LGD, EL, metadata LGD và thời điểm calculation. Các ràng buộc trong SQL được cung cấp kiểm soát PD từ 0 đến 1, LGD từ 0 đến 1.05 và EL không âm.
 
-- Thông tin định danh: `PROCESS_DATE`, `ACCOUNT_ID`, `CUSTOMER_ID`.
-- Thông tin phân khúc: `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC`.
-- Thông số rủi ro: `PD_TTC`, `LGD_BE`, `LGD_DT`.
-- Kết quả EL: `EL_BE`, `EL_DT`.
-- Truy vết LGD: `LGD_MODEL_NAME`, `LGD_MODUL`, `LGD_PREBIN`, `LGD_REBIN`.
-- Thông tin kiểm toán: `CALCULATED_AT`.
+## 6. Staging contract và loader
 
-Các ràng buộc kiểm tra trong SQL hiện tại: PD từ 0 đến 1; LGD_BE và LGD_DT từ 0 đến 1.05; EL không âm. Mức trần LGD 1.05 phản ánh quy tắc trong script được cung cấp, không thay thế việc xác nhận quy tắc regulatory hoặc approval của model.
+Các bảng `irb_stage.*` là snapshot đầu vào theo `RUN_ID`. Mapping chính:
 
-## 4. Dữ liệu đầu vào và grain
-
-### 4.1 Dữ liệu đầu vào PD
-
-| Thuộc tính | Quy ước theo SQL hiện tại |
-|---|---|
-| Nguồn dữ liệu | Hai bảng PD ở mục 2.2 |
-| Khóa ngày | `REPORTING_DATE` |
-| Khóa account | `ACCOUNT_ID` |
-| Khóa customer | `CUSTOMER_ID` |
-| Thuộc tính assignment | `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC` |
-| Trường PD | `PD`, alias thành `PD_TTC` |
-| Khoảng giá trị kỳ vọng | 0 đến 1 |
-| Grain của assignment | Có thể là facility hoặc customer/account theo từng nguồn; cần xác nhận không overlap |
-
-PD được dùng trong luồng này với tên `PD_TTC`, theo mô tả của SQL là Basel IRB PD BASE (TTC). Việc tái sử dụng PD BASE IFRS 9 như regulatory IRB PD cần được quản trị như một internal methodology decision, không suy ra chỉ từ tên cột.
-
-### 4.2 Dữ liệu đầu vào LGD
-
-| Thuộc tính | Các model Retail/có bảo đảm/không có bảo đảm | Các model Corporate |
+| Object | Grain | Vai trò |
 |---|---|---|
-| Nguồn dữ liệu table | `IRB_MHRR.lgd.irb_tt14_nhnn_lgd_upload` | `IFRS9_PROVISIONAL.dbo.irb_lgd_upload` |
-| Điều kiện lọc model | Autoloan, Consumer lending - secured/unsecured, Creditcard, Mortgage, Others, Overdraft | Corp - secured, Corp - unsecured |
-| Khóa | REPORTING_DATE + ACCOUNT_ID | REPORTING_DATE + ACCOUNT_ID |
-| Trường BE | `calibration_lgd` | `calibration_lgd` |
-| Trường DT | `downturn_lgd` | `LGD` |
-| Các trường truy vết | MODEL_NAME, MODUL, PREBIN, REBIN | MODEL_NAME, MODUL, PREBIN, REBIN |
+| `irb_stage.Exposure` | RUN_ID + EXPOSURE_ID | Exposure snapshot và phân loại |
+| `irb_stage.CustomerDefault` | RUN_ID + CUSTOMER_ID | Customer default snapshot |
+| `irb_stage.PDInput` | RUN_ID + EXPOSURE_ID | PD và assignment metadata |
+| `irb_stage.LGDInput` | RUN_ID + EXPOSURE_ID | LGD BE/DT và metadata model |
+| `irb_stage.OffBalanceInput` | RUN_ID + SOURCE_RECORD_ID | Off-balance contract và CCF |
+| `irb_stage.CollateralInput` | RUN_ID + COLLATERAL_ID | Collateral snapshot |
+| `irb_stage.CollateralAllocationInput` | RUN_ID + EXPOSURE_ID + COLLATERAL_ID | Allocation đến exposure |
+| `irb_stage.RegulatoryLGDInput` | RUN_ID + EXPOSURE_ID | Regulatory LGD snapshot và provenance |
 
-Khoảng giá trị được procedure Portfolio EL kiểm tra là 0 đến 1.05 cho cả BE và DT. Dữ liệu bị thiếu hoặc không hợp lệ bị chặn trước khi insert output.
+Các object collateral/Regulatory LGD ở trên có DDL trong repository, nhưng chưa xuất hiện trong inventory database snapshot do owner cung cấp. Cần triển khai hoặc xác minh lại trước khi vận hành validator liên quan.
 
-### 4.3 Dư nợ
+Loader đã có trong inventory:
 
-Nguồn: `[DEFAULT].dbo.ODR_CONTRACT_LEVEL_ECL`.
+- `irb_stage.usp_LoadCustomerDefault @RUN_ID`: nạp customer-level default snapshot.
+- `irb_stage.usp_LoadPortfolioELInputs @RUN_ID`: nạp PD/LGD từ Portfolio EL views.
+- `irb_calc.usp_CalculateEAD @RUN_ID`: tính EAD từ Exposure và OffBalanceInput.
+- `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`: tính Vasicek analytics từ staging và parameter runtime.
 
-| Trường | Vai trò |
-|---|---|
-| `PROCESS_DATE` | Kết nối với output process date |
-| `CONTRACT_ID` | Kết nối với `PortfolioEL_Account.ACCOUNT_ID` |
-| `OS_AMOUNT` | Cộng gộp outstanding balance trong các bảng tổng hợp có OS |
+Các output theo inventory:
 
-SQL dùng `LEFT JOIN`, do đó không có bản ghi tương ứng trong nguồn thì account vẫn nằm trong bảng tổng hợp nhưng `OS_AMOUNT` có thể không được đóng góp. Cần kiểm soát tính duy nhất của `PROCESS_DATE + CONTRACT_ID`; nếu nguồn có nhiều dòng cho một contract, phép join có thể nhân bản account và làm sai `COUNT_BIG` cũng như các phép tính AVG.
+| Schema | Object | Grain/role |
+|---|---|---|
+| `irb_calc` | `EADResult` | RUN_ID + EXPOSURE_ID; EAD output |
+| `irb_calc` | `VasicekRiskAnalytics` | RUN_ID + EXPOSURE_ID; Vasicek result |
+| `basel_irb` | `VasicekAccountResult` | Account-level result |
+| `basel_irb` | `vw_VasicekAccountResult` | Account-level result view |
+| `basel_irb` | `vw_VasicekPortfolioSummary` | Portfolio summary |
 
-## 5. Công thức và quy trình xử lý
+Cần đối chiếu thêm định nghĩa view, key, column và row grain bằng `sys.columns`, `sys.indexes` và definition catalog khi lập data dictionary vật lý đầy đủ.
 
-Tại grain account:
+## 7. Công thức Portfolio EL
+
+Ở grain account:
 
 `EL_BE = PD_TTC * LGD_BE`
 
 `EL_DT = PD_TTC * LGD_DT`
 
-Summary hiện tại sử dụng `AVG()` trung bình số học không trọng số giữa các account cho PD, LGD và EL. Đây không phải tỷ lệ EL bình quân gia quyền theo danh mục. `OS_AMOUNT` được tổng hợp riêng từ bảng ODR; SQL hiện tại không sử dụng OS_AMOUNT làm weight trong AVG hoặc nhân vào EL account.
+Summary hiện tại dùng `AVG()` trung bình số học không trọng số. Đây không phải tỷ lệ EL bình quân gia quyền theo danh mục. `OS_AMOUNT` được tổng hợp riêng và không mặc nhiên là weight trong các phép AVG.
 
-Procedure điều phối: `basel.usp_CalculatePortfolioEL @PROCESS_DATE`.
+Procedure điều phối được mô tả trong SQL nghiệp vụ: `basel.usp_CalculatePortfolioEL @PROCESS_DATE`.
 
-Procedure thực hiện kiểm tra:
+## 8. Kiểm soát triển khai và các sai khác cần xác minh
 
-1. PROCESS_DATE bắt buộc và phải có PD nguồn dữ liệu.
-2. PD nguồn dữ liệu không được có NULL/bản ghi trùng ACCOUNT_ID trong ngày.
-3. LGD nguồn dữ liệu không được bản ghi trùng cho account PD tương ứng.
-4. PD account phải có key, POOL_NAME và PD hợp lệ.
-5. LGD matched phải có BE/DT hợp lệ trong range 0–1.05.
-6. Mọi PD account phải match LGD cùng REPORTING_DATE và ACCOUNT_ID.
-7. Xóa output của process date rồi insert lại trong transaction; lỗi thì rollback.
-
-## 6. Mapping với IRB Engine contract của staging
-
-Portfolio EL view/table ở trên là integration flow hiện có trong SQL nghiệp vụ. Các bảng `irb_stage.*` trong repository là contract tổng quát của IRB Engine; chúng chưa được chứng minh là đã load trực tiếp từ các nguồn dữ liệu table Portfolio EL.
-
-| Portfolio EL trường dữ liệu | IRB Engine contract đề xuất mapping | Lưu ý |
-|---|---|---|
-| REPORTING_DATE | PROCESS_DATE | Cần thống nhất ý nghĩa nghiệp vụ của ngày và quy tắc chuẩn hóa về cuối tháng |
-| ACCOUNT_ID | ACCOUNT_ID / EXPOSURE_ID | Xác nhận một account tương ứng một exposure hay có nhiều facilities |
-| CUSTOMER_ID | CUSTOMER_ID | Có thể là obligor key tùy exposure class |
-| RATING | RATING_GRADE | Chuẩn hóa mapping miền giá trị |
-| MODEL_TYPE | MODEL_TYPE | Xác nhận hệ thống phân loại |
-| POOL_ID / POOL_NAME | POOL_ID / POOL_NAME | Retail pool assignment |
-| BUCKET / BUCKET_DESC | BUCKET / BUCKET_DESC | Kiểm tra chiều dài và domain |
-| PD_TTC | PD_TTC | Phải ghi rõ nguồn dữ liệu, calibration basis, approval và parameter version |
-| LGD_MODEL_NAME | MODEL_NAME | Cần mapping tên model và exposure class |
-| LGD_BE / LGD_DT | LGD_BE / LGD_DT | Cần quyết định lưu ở staging hay snapshot parameter |
-| OS_AMOUNT | OUTSTANDING_BALANCE | Xác nhận balance definition, currency và accounting basis |
-
-Không nên copy trực tiếp dữ liệu vào các bảng `irb_param.PDCalibration` hoặc `irb_param.LGDCalibration` chỉ vì cùng tên chỉ tiêu. Parameter tables yêu cầu thêm khoảng thời gian hiệu lực, exposure class, khóa assignment, trạng thái phê duyệt và tham chiếu bằng chứng. Nguồn dữ liệu snapshot theo account/date nên đi vào staging trước; parameter governance và account assignment cần được phân tách.
-
-
-### 6.1 Luồng staging theo RUN_ID
-
-| Object | Grain | Vai trò |
-|---|---|---|
-| `irb_stage.Exposure` | RUN_ID + EXPOSURE_ID | Exposure snapshot, phân loại exposure và trạng thái default hiện tại |
-| `irb_stage.CustomerDefault` | RUN_ID + CUSTOMER_ID | Lưu `CURRENT_GB` và `DEFAULT_FLAG` 12 tháng từ nguồn DEFAULT |
-| `irb_stage.PDInput` | RUN_ID + EXPOSURE_ID | PD BASE/TTC và thuộc tính assignment từ Portfolio EL |
-| `irb_stage.LGDInput` | RUN_ID + EXPOSURE_ID | LGD BE/DT và metadata model từ Portfolio EL |
-
-Các loader tương ứng:
-
-- `irb_stage.usp_LoadCustomerDefault @RUN_ID`: nạp customer-level default snapshot và cập nhật `Exposure.DEFAULT_FLAG`.
-- `irb_stage.usp_LoadPortfolioELInputs @RUN_ID`: nạp PD/LGD từ `basel.vw_PortfolioEL_IRB_PD` và `basel.vw_PortfolioEL_IRB_LGD`.
-- `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`: tính toán từ staging snapshot và ghi kết quả vào `irb_calc.VasicekRiskAnalytics`.
-
-Adapter Portfolio EL hiện kiểm soát quan hệ một-một giữa `ACCOUNT_ID` và `EXPOSURE_ID` trong cùng run. Nếu source account có nhiều exposure, cần bổ sung contract mapping ở grain facility trước khi sử dụng loader này.
-
-### 6.2 LGD input range
-
-Staging `irb_stage.LGDInput` cho phép `LGD_BE` và `LGD_DT` trong khoảng [0, 1.05], đồng bộ với range được chấp nhận ở Portfolio EL source. Giá trị này chỉ mô tả contract của source measure; không đồng nghĩa LGD vượt 1.00 đã được phê duyệt là Regulatory LGD.
-
-### 6.3 EAD staging và output
-
-| Object | Grain | Vai trò |
-|---|---|---|
-| `irb_stage.OffBalanceInput` | RUN_ID + SOURCE_RECORD_ID | Off-balance contract, PRODUCT_TYPE, PRODUCT_CODE, nominal amount, CCF, credit equivalent và currency |
-| `irb_calc.EADResult` | RUN_ID + EXPOSURE_ID | On-balance EAD, off-balance nominal, off-balance credit equivalent và total EAD |
-
-`irb_calc.usp_CalculateEAD @RUN_ID` tổng hợp `Exposure.OUTSTANDING_BALANCE` với tổng `OffBalanceInput.CREDIT_EQUIVALENT_AMOUNT` theo account. Mỗi run phải có `RunInputManifest.INPUT_NAME = 'OFF_BALANCE_INPUT'`, kể cả khi số dòng bằng 0.
-
-Off-balance CCF được tra cứu theo `PRODUCT_TYPE + PRODUCT_CODE` và đối chiếu với `irb_param.CCFMapping` đã phê duyệt và `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`. Currency của từng off-balance record phải khớp currency của exposure. Nếu source không cung cấp currency, không được tự gán currency mặc định.
-
-EAD output hiện là foundation calculation; chưa bao gồm đầy đủ các điều chỉnh regulatory như CRM, collateral, netting, accrued interest hoặc default-specific treatment.
-
-## 7. Các kiểm soát chất lượng dữ liệu và đối soát cần bổ sung
-
-Trước khi dùng dữ liệu trong calculation run, cần có các kiểm soát tối thiểu:
-
-- Nguồn dữ liệu row count và số lượng account duy nhất theo reporting date, nguồn dữ liệu table, tên model.
-- Kiểm tra bản ghi trùng trên `REPORTING_DATE + ACCOUNT_ID` ở từng nguồn và sau khi union.
-- Mức độ bao phủ PD: số account có PD, bị thiếu PD, PD ngoài range, distribution theo pool/rating.
-- Mức độ bao phủ LGD: số account có LGD, bị thiếu BE/DT, không hợp lệ range, distribution theo MODEL_NAME/MODUL/PREBIN/REBIN.
-- Cross-nguồn dữ liệu overlap: account trùng giữa facility PD và customer PD; account trùng giữa hai LGD nguồn dữ liệus.
-- OS coverage và tính duy nhất: distinct `PROCESS_DATE + CONTRACT_ID`, unmatched contracts, bản ghi trùng join đề xuất mappings.
-- Đối soát giữa PD population, LGD population, account output và bảng tổng hợp.
-- Lưu nguồn dữ liệu extract ID, thời điểm nạp dữ liệu, methodology version và parameter version để tái lập kết quả.
-
-## 8. Các điểm cần xác nhận từ đơn vị quản trị database
-
-SQL hiện có không cung cấp đủ thông tin để kết luận các nội dung sau:
-
-1. Database triển khai thực tế và schema owner của từng nguồn dữ liệu object.
-2. Kiểu dữ liệu, khả năng nhận giá trị NULL, primary key/index và row-level grain thực tế của các nguồn dữ liệu tables.
-3. `PD` ở hai nguồn dữ liệu đã cùng ý nghĩa nghiệp vụ, cùng kỳ calibration và cùng approval chưa.
-4. Thứ tự ưu tiên khi một account xuất hiện đồng thời trong hai PD nguồn dữ liệus.
-5. Corporate `LGD` trường dữ liệu từ `irb_lgd_upload` có cùng định nghĩa với Retail downturn LGD hay không.
-6. OS_AMOUNT là balance nào, currency nào, và có đúng một record trên contract/date hay không.
-7. Quy tắc xử lý account default và rating NULL. Hai view ExclDefault trong SQL hiện có điều kiện lọc khác nhau: view ở cấp account không giữ NULL rating, bảng tổng hợp view giữ NULL rating.
-8. Summary arithmetic mean có đúng mục tiêu phân tích hay cần thêm chỉ tiêu bình quân gia quyền theo exposure.
+1. Đối chiếu inventory object thực tế với DDL repository theo từng môi trường.
+2. Collateral chưa triển khai; không coi các DDL/object collateral trong repository là runtime capability. Chỉ chuyển trạng thái khi hoàn tất triển khai và kiểm thử riêng.
+3. Đã xác nhận ba `LGDCalibration` CHECK constraints đều giới hạn [0, 1.05], đang enabled và trusted.
+4. Đã xác nhận `irb_param.PDCalibration` không có cột `PD_FLOOR`; không còn duplicate column ở database snapshot hiện tại.
+5. Xác minh `PDCalibration` vẫn là registry chưa được runtime procedure sử dụng; không coi đây là calculation input.
+6. Xác minh `LGDCalibration` chỉ được Regulatory LGD validator sử dụng; không thay thế `LGDInput` trong Vasicek.
+7. Đối chiếu đủ source/view permissions, row grain, key uniqueness, nullability và index trước khi chạy loader.
+8. Xác nhận tất cả parameter manifest khớp parameter version, effective date và approved records.
+9. Thực hiện SQL integration tests trên database kiểm thử; static tests không chứng minh procedure đã chạy với dữ liệu thực.
 
 ## 9. Script tham chiếu
 
-- IRB Engine schemas: `database/reference/001_schema.sql`
-- Exposure/PD/LGD contract của staging: `database/staging/002_input_contract.sql`
-- Off-balance input: `database/staging/003_off_balance_input.sql`, `010_collateral_input.sql`, `011_collateral_allocation_input.sql`, `012_regulatory_lgd_input.sql`
-- PD/LGD parameter contracts: `database/parameters/003_parameter_contract.sql`
+- Schema bootstrap: `database/reference/001_schema.sql`
+- Staging input: `database/staging/002_input_contract.sql`
+- Parameter contract: `database/parameters/003_parameter_contract.sql`
 - CCF mapping: `database/parameters/004_ccf_mapping.sql`
-- Portfolio EL nguồn dữ liệu SQL: SQL do project owner cung cấp trong phiên làm việc; cần lưu script triển khai chính thức vào repository khi được xác nhận.
+- PD floor: `database/parameters/005_pd_floor.sql`
+- Regulatory LGD staging: `database/staging/012_regulatory_lgd_input.sql`
+- Regulatory LGD validation: `database/validation/usp_ValidateRegulatoryLGDInputs.sql`
+- Vasicek calculation: `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql`
+- Migration LGD ceiling: `database/migrations/014_lgd_calibration_ceiling_1_05.sql`
+- Parameter contract migration: `database/migrations/015_parameter_contract_lgd_range.sql`
 
-
-
-### 6.4 Regulatory LGD và Collateral
-
-| Object | Grain | Vai trò |
-|---|---|---|
-| `irb_stage.CollateralInput` | RUN_ID + COLLATERAL_ID | Giá trị tài sản bảo đảm, loại tài sản, ngày định giá, currency và nguồn |
-| `irb_stage.CollateralAllocationInput` | RUN_ID + EXPOSURE_ID + COLLATERAL_ID | Phân bổ collateral đến từng exposure; hỗ trợ một collateral phân bổ cho nhiều exposure |
-| `irb_stage.RegulatoryLGDInput` | RUN_ID + EXPOSURE_ID | Snapshot Regulatory LGD, assignment, collateral treatment, parameter version và rule provenance |
-
-`irb_stage.RegulatoryLGDInput` là contract riêng, không thay thế `irb_stage.LGDInput.LGD_BE/LGD_DT`. Regulatory LGD phải match assignment đang hiệu lực và được phê duyệt trong `irb_param.LGDCalibration`, theo `PARAMETER_VERSION + EXPOSURE_CLASS + ASSIGNMENT_LEVEL + ASSIGNMENT_KEY`.
-
-Procedure `irb_stage.usp_ValidateRegulatoryLGDInputs @RUN_ID` đối chiếu ba input manifests, exposure coverage, approved LGD calibration, valuation date, currency và tổng phân bổ collateral. Allocation amount được lưu theo currency của collateral; chưa có FX conversion hoặc regulatory haircut.
-
-Các bảng này chưa xác định collateral eligibility, haircut, lien priority, guarantee substitution hoặc secured/unsecured LGD floor. Chúng là staging và validation contracts, không phải calculation engine.
+Portfolio EL source SQL là SQL nghiệp vụ do project owner cung cấp; cần lưu script triển khai chính thức vào repository khi được xác nhận.
