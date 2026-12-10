@@ -27,6 +27,7 @@ IF @LOADER_DEFINITION NOT LIKE '%RAW_SOURCE_ROW_COUNT%'
    OR @LOADER_DEFINITION NOT LIKE '%VALID_SOURCE_ROW_COUNT%'
    OR @LOADER_DEFINITION NOT LIKE '%52214%'
    OR @LOADER_DEFINITION NOT LIKE '%52215%'
-    THROW 51024, 'Customer default loader must distinguish missing source snapshots from invalid flag populations.', 1;
+   OR @LOADER_DEFINITION LIKE '%TRY_CONVERT(float, DEFAULT_FLAG) IN (0, 1)%'
+    THROW 51024, 'Customer default loader must distinguish missing snapshots and validate the CURRENT_GB domain without restricting DEFAULT_FLAG to 0/1.', 1;
 
 PRINT 'Customer default source diagnostic checks passed.';
