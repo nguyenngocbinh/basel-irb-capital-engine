@@ -13,8 +13,7 @@ BEGIN
         @PROCESS_DATE date,
         @SOURCE_ROW_COUNT bigint,
         @EXPOSURE_ROW_COUNT bigint,
-        @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_ExposureSource',
-        @PD_SOURCE_OBJECT nvarchar(256) = N'basel.vw_PortfolioEL_IRB_PD';
+        @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_ExposureSource';
 
     IF @RUN_ID IS NULL
         THROW 52301, 'RUN_ID is required.', 1;
@@ -31,9 +30,6 @@ BEGIN
 
     IF OBJECT_ID(N'irb_stage.vw_ExposureSource', N'V') IS NULL
         THROW 52304, 'Exposure source view is missing.', 1;
-
-    IF OBJECT_ID(N'basel.vw_PortfolioEL_IRB_PD', N'V') IS NULL
-        THROW 52305, 'PD source view is missing; POOL_ID, POOL_NAME and RATING_GRADE are required.', 1;
 
     IF EXISTS
     (
@@ -65,22 +61,17 @@ BEGIN
         THROW 52307, 'Exposure source contains duplicate PROCESS_DATE + ACCOUNT_ID rows.', 1;
 
     SELECT
-        LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID))) AS ACCOUNT_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID))) AS CUSTOMER_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID))) AS SOURCE_RECORD_ID,
-        TRY_CONVERT(decimal(19,4), s.OS_AMOUNT) AS OUTSTANDING_BALANCE,
-        LTRIM(RTRIM(CONVERT(varchar(100), p.POOL_ID))) AS POOL_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), p.POOL_NAME))) AS POOL_NAME,
-        CONVERT(varchar(50), p.RATING) AS RATING_GRADE
+        LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))) AS CUSTOMER_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))) AS SOURCE_RECORD_ID,
+        TRY_CONVERT(decimal(19,4), OS_AMOUNT) AS OUTSTANDING_BALANCE,
+        LTRIM(RTRIM(CONVERT(varchar(100), POOL_ID))) AS POOL_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), POOL_NAME))) AS POOL_NAME,
+        CONVERT(varchar(50), RATING) AS RATING_GRADE
     INTO #ExposureSource
-    FROM irb_stage.vw_ExposureSource AS s
-    INNER JOIN basel.vw_PortfolioEL_IRB_PD AS p
-        ON p.REPORTING_DATE >= @PROCESS_DATE
-       AND p.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
-       AND LTRIM(RTRIM(CONVERT(varchar(100), p.ACCOUNT_ID))) =
-           LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
-    WHERE s.PROCESS_DATE >= @PROCESS_DATE
-      AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    FROM irb_stage.vw_ExposureSource
+    WHERE PROCESS_DATE >= @PROCESS_DATE
+      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
     IF NOT EXISTS
     (
@@ -93,27 +84,12 @@ BEGIN
 
     IF EXISTS
     (
-        SELECT 1
-        FROM irb_stage.vw_ExposureSource AS s
-        LEFT JOIN basel.vw_PortfolioEL_IRB_PD AS p
-            ON p.REPORTING_DATE >= @PROCESS_DATE
-           AND p.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
-           AND LTRIM(RTRIM(CONVERT(varchar(100), p.ACCOUNT_ID))) =
-               LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
-        WHERE s.PROCESS_DATE >= @PROCESS_DATE
-          AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND p.ACCOUNT_ID IS NULL
-    )
-        THROW 52309, 'One or more source contracts have no matching PD row for POOL_NAME mapping.', 1;
-
-    IF EXISTS
-    (
         SELECT ACCOUNT_ID
         FROM #ExposureSource
         GROUP BY ACCOUNT_ID
         HAVING COUNT_BIG(*) > 1
     )
-        THROW 52310, 'PD join produces duplicate rows per contract; verify uniqueness in basel.vw_PortfolioEL_IRB_PD.', 1;
+        THROW 52310, 'PD population contains duplicate ACCOUNT_ID values in the Exposure source view.', 1;
 
     IF EXISTS
     (
@@ -149,7 +125,7 @@ BEGIN
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
     )
-        THROW 52312, 'Exposure source and PD-mapped contract counts do not reconcile.', 1;
+        THROW 52312, 'Exposure source population count is inconsistent with the PD-based Exposure source view.', 1;
 
     BEGIN TRY
         BEGIN TRANSACTION;
@@ -253,6 +229,6 @@ BEGIN
         @RUN_ID AS RUN_ID,
         @PROCESS_DATE AS PROCESS_DATE,
         @EXPOSURE_ROW_COUNT AS EXPOSURE_ROW_COUNT,
-        @PD_SOURCE_OBJECT AS POOL_MAPPING_SOURCE;
+        @SOURCE_OBJECT AS EXPOSURE_SOURCE;
 END;
 GO
