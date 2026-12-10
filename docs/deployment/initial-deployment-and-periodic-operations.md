@@ -69,10 +69,15 @@ Chạy các script sau theo thứ tự:
 | 9 | `database/controls/005_run_manifest_and_result.sql` | Tạo input/parameter manifest và Vasicek result table |
 | 10 | `database/controls/006_register_run_parameter_manifests.sql` | Tạo procedure đăng ký parameter manifest theo RUN_ID |
 | 11 | `database/controls/007_ead_result.sql` | Tạo EAD result table |
-| 12 | `database/staging/005_load_customer_default.sql` | Tạo customer default loader |
-| 13 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo Portfolio EL PD/LGD loader |
-| 14 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
-| 15 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
+| 12 | `database/staging/007_customer_default_source_view.sql` | Tạo adapter view cho Customer Default source |
+| 13 | `database/staging/008_exposure_source_view.sql` | Tạo PD-derived Exposure source view |
+| 14 | `database/staging/009_load_exposure.sql` | Tạo Exposure loader |
+| 15 | `database/staging/005_load_customer_default.sql` | Tạo Customer Default loader |
+| 16 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo `usp_LoadPDInput` |
+| 17 | `database/staging/010_load_lgd_input.sql` | Tạo `usp_LoadLGDInput`, chỉ load LGD thuộc PD population |
+| 18 | `database/staging/011_validate_portfolio_el_inputs.sql` | Tạo `usp_ValidatePortfolioELInputs` |
+| 19 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
+| 20 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
 
 Các script có thể chứa `GO`; cần chạy bằng client hiểu batch separator này (ví dụ SSMS hoặc sqlcmd).
 
@@ -190,12 +195,21 @@ Các giá trị `EXPOSURE_CLASS` hiện được hỗ trợ trong contract gồm
 
 Chạy theo thứ tự:
 
+Thực hiện nạp theo đúng thứ tự dưới đây:
+
+    EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
     EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
-    EXEC irb_stage.usp_LoadPortfolioELInputs @RUN_ID = 1;
+    EXEC irb_stage.usp_LoadPDInput @RUN_ID = 1;
+    EXEC irb_stage.usp_LoadLGDInput @RUN_ID = 1;
+    EXEC irb_stage.usp_ValidatePortfolioELInputs @RUN_ID = 1;
 
-Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault`, cập nhật `Exposure.DEFAULT_FLAG` từ `CURRENT_GB` và tạo `CUSTOMER_DEFAULT` manifest. Nguồn phải có dữ liệu đúng PROCESS_DATE, CUSTOMER_ID duy nhất và các flag thuộc miền 0/1.
+- `usp_LoadExposure` lấy population từ PD-derived `irb_stage.vw_ExposureSource`; không INNER JOIN thêm với PD để làm giảm population.
+- Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault`, cập nhật `Exposure.DEFAULT_FLAG` từ `CURRENT_GB` và tạo `CUSTOMER_DEFAULT` manifest. Nguồn phải có dữ liệu đúng PROCESS_DATE, CUSTOMER_ID duy nhất và các flag thuộc miền 0/1.
+- `usp_LoadPDInput` đọc `basel.vw_PortfolioEL_IRB_PD`, ghi riêng vào `irb_stage.PDInput` và tạo `PD_INPUT` manifest.
+- `usp_LoadLGDInput` đọc `basel.vw_PortfolioEL_IRB_LGD`, nhưng chỉ nạp các dòng có `ACCOUNT_ID` khớp `PDInput.ACCOUNT_ID` trong cùng `RUN_ID`. LGD account ngoài PD population được loại khỏi staging; không tạo extra account trong `LGDInput`. `LGD_INPUT` manifest ghi nhận số dòng thực tế sau lọc.
+- `usp_ValidatePortfolioELInputs` đối soát population theo `EXPOSURE_ID`: Exposure và LGD phải khớp một-một với PD. Account PD không có LGD vẫn bị phát hiện là missing; account LGD ngoài PD không xuất hiện trong staging do đã lọc ở bước load.
 
-Loader Portfolio EL đọc hai view `basel.vw_PortfolioEL_IRB_PD` và `basel.vw_PortfolioEL_IRB_LGD`, map về `PDInput` và `LGDInput`, đồng thời tạo `PD_INPUT` và `LGD_INPUT` manifest. Loader yêu cầu quan hệ một-một giữa Exposure, PD và LGD theo ACCOUNT_ID; thiếu/trùng account, thiếu customer/pool/PD hoặc LGD ngoài [0, 1.05] sẽ làm loader dừng.
+Không sử dụng procedure cũ `usp_LoadPortfolioELInputs`; loader PD và LGD hiện được tách độc lập.
 
 ### 5.4 Nạp Off-balance input và manifest
 
@@ -311,14 +325,16 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 
 1. Chốt source snapshot và xác nhận PROCESS_DATE.
 2. Tạo EngineRun mới, ghi methodology/parameter version.
-3. Nạp Exposure.
+3. Nạp Exposure từ PD-derived source view.
 4. Nạp Customer Default và cập nhật default flag.
-5. Nạp PD/LGD từ Portfolio EL views.
-6. Nạp Off-balance và ghi manifest.
-7. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
-8. Chạy EAD.
-9. Chạy Vasicek.
-10. Đối soát, lưu kết quả và đóng kỳ theo quy trình nội bộ.
+5. Nạp PDInput.
+6. Nạp LGDInput sau khi lọc theo population PD.
+7. Chạy `usp_ValidatePortfolioELInputs`; chỉ tiếp tục khi không thiếu và không lệch population.
+8. Nạp Off-balance và ghi manifest.
+9. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
+10. Chạy EAD.
+11. Chạy Vasicek.
+12. Đối soát, lưu kết quả và đóng kỳ theo quy trình nội bộ.
 
 Không dùng lại RUN_ID cho một source snapshot khác. Nếu dữ liệu nguồn hoặc parameter thay đổi cần tính lại, tạo run mới để giữ lịch sử và khả năng truy vết. Chỉ rerun cùng RUN_ID khi đã xác nhận dữ liệu nguồn và parameter snapshot không thay đổi; các loader/calculation có thể xóa và nạp lại dữ liệu của chính RUN_ID đó.
 
@@ -354,6 +370,7 @@ Lưu ý trước khi chạy:
 | Loader báo thiếu source view | Chưa triển khai hoặc chưa cấp quyền với `basel.vw_PortfolioEL_IRB_PD/LGD` |
 | Customer Default không có dữ liệu ngày chạy | PROCESS_DATE không khớp nguồn hoặc source chưa hoàn tất |
 | Trùng ACCOUNT_ID | Source view có overlap/duplicate hoặc Exposure grain chưa đúng contract |
+| `usp_ValidatePortfolioELInputs` báo LGD không reconcile | Kiểm tra `PD_COUNT`, `LGD_COUNT`, `MISSING_LGD_COUNT`; loader LGD phải chạy sau PDInput và lọc theo đúng `RUN_ID + ACCOUNT_ID`. Không bỏ qua trường hợp PD thiếu LGD. |
 | Không tìm thấy PD floor | Thiếu floor, sai version/pool/exposure class/effective date hoặc chưa APPROVED |
 | EAD yêu cầu OFF_BALANCE_INPUT manifest | Chưa ghi manifest, kể cả trường hợp population bằng 0 |
 | EAD báo CCF không khớp | Product type/code, CCF, parameter version hoặc approval manifest không đồng nhất |
