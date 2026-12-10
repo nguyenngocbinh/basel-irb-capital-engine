@@ -57,7 +57,7 @@ BEGIN
 
     IF EXISTS
     (
-        SELECT ACCOUNT_ID
+        SELECT LTRIM(RTRIM(ACCOUNT_ID)) AS ACCOUNT_ID
         FROM irb_stage.Exposure
         WHERE RUN_ID = @RUN_ID
         GROUP BY LTRIM(RTRIM(ACCOUNT_ID))
