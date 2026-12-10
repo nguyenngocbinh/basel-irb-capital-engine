@@ -315,6 +315,32 @@ BEGIN
 
     IF EXISTS
     (
+        SELECT 1
+        FROM irb_stage.Exposure AS e
+        INNER JOIN irb_stage.PDInput AS p
+            ON p.RUN_ID = e.RUN_ID
+           AND p.EXPOSURE_ID = e.EXPOSURE_ID
+        WHERE e.RUN_ID = @RUN_ID
+          AND
+          (
+              (p.POOL_NAME IN ('CORP_LARGE_LOAN', 'CORP_MEDIUM_LOAN', 'CORP_SMALL_LOAN')
+               AND e.EXPOSURE_CLASS <> 'CORPORATE')
+              OR
+              (p.POOL_NAME = 'RETAIL_LN_MORTGAGE'
+               AND e.EXPOSURE_CLASS NOT IN ('HOME_MORTGAGE', 'OTHER_RETAIL'))
+              OR
+              (p.POOL_NAME IN ('RETAIL_LN_AUTO', 'RETAIL_LN_CONS_SEC', 'RETAIL_LN_CONS_UNSEC', 'RETAIL_LN_OTHERS')
+               AND e.EXPOSURE_CLASS <> 'OTHER_RETAIL')
+              OR
+              (p.POOL_NAME IN ('RETAIL_CARD', 'RETAIL_OVERDRAFT')
+               AND e.EXPOSURE_CLASS NOT IN ('QRRE', 'OTHER_RETAIL'))
+          )
+    )
+        THROW 52619, 'Exposure class is inconsistent with the supported pool classification.', 1;
+
+
+    IF EXISTS
+    (
         SELECT e.EXPOSURE_ID
         FROM irb_stage.Exposure AS e
         INNER JOIN irb_stage.PDInput AS p
