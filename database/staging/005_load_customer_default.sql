@@ -41,8 +41,7 @@ BEGIN
     CREATE TABLE #CustomerDefaultSource
     (
         CUSTOMER_ID       varchar(100) NOT NULL,
-        DEFAULT_FLAG_CURR bit NOT NULL,
-        DEFAULT_FLAG_12M  bit NOT NULL
+        DEFAULT_FLAG_CURR bit NOT NULL
     );
 
     SELECT
@@ -94,13 +93,11 @@ BEGIN
     INSERT INTO #CustomerDefaultSource
     (
         CUSTOMER_ID,
-        DEFAULT_FLAG_CURR,
-        DEFAULT_FLAG_12M
+        DEFAULT_FLAG_CURR
     )
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))),
-        CONVERT(bit, CURRENT_GB),
-        CONVERT(bit, DEFAULT_FLAG)
+        CONVERT(bit, CURRENT_GB)
     FROM irb_stage.vw_CustomerDefaultSource
     WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
@@ -157,7 +154,6 @@ BEGIN
             PROCESS_DATE,
             CUSTOMER_ID,
             DEFAULT_FLAG_CURR,
-            DEFAULT_FLAG_12M,
             SOURCE_SYSTEM,
             SOURCE_OBJECT
         )
@@ -166,7 +162,6 @@ BEGIN
             @PROCESS_DATE,
             CUSTOMER_ID,
             DEFAULT_FLAG_CURR,
-            DEFAULT_FLAG_12M,
             'DEFAULT',
             @SOURCE_OBJECT
         FROM #CustomerDefaultSource;
