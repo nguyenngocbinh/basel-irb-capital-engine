@@ -85,3 +85,14 @@ IF NOT EXISTS
     THROW 52813, 'CCFMapping primary key must include PRODUCT_CODE.', 1;
 
 PRINT 'PASS: CCF mapping uses PRODUCT_TYPE + PRODUCT_CODE.';
+
+DECLARE @EAD_DEFINITION nvarchar(max) =
+    OBJECT_DEFINITION(OBJECT_ID(N'irb_calc.usp_CalculateEAD'));
+
+IF @EAD_DEFINITION IS NULL
+   OR @EAD_DEFINITION NOT LIKE N'%c.PRODUCT_CODE = o.PRODUCT_CODE%'
+   OR @EAD_DEFINITION NOT LIKE N'%o.NOMINAL_AMOUNT * c.CCF%'
+   OR @EAD_DEFINITION LIKE N'%ERA_CONTRACT_TYPE%'
+    THROW 52814, 'EAD calculation must derive off-balance CCF from approved PRODUCT_CODE mapping.', 1;
+
+PRINT 'PASS: EAD calculation resolves CCF by PRODUCT_TYPE + PRODUCT_CODE.';
