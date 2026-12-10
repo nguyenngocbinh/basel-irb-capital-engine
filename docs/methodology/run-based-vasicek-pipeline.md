@@ -120,7 +120,7 @@ Trước khi chạy calculation, cần bảo đảm Exposure, PDInput, LGDInput,
 
 ## 9. Off-balance từ LC_BL
 
-Nguồn `irb_stage.vw_ExposureSource` được chia theo `MODUL`: các record khác `lc_bl` đi vào on-balance Exposure và PD population; record `lc_bl` đi vào `irb_stage.OffBalanceInput`. `OS_AMOUNT` của LC_BL được xem là nominal amount trước CCF theo xác nhận nghiệp vụ.
+Nguồn `irb_stage.vw_ExposureSource` được dùng cho Exposure/PD population đầy đủ. Với `MODUL = 'lc_bl'`, Exposure vẫn được giữ để có PD/LGD và khóa liên kết nhưng `OUTSTANDING_BALANCE` được đặt bằng 0; `OS_AMOUNT` gốc được nạp riêng vào `irb_stage.OffBalanceInput` làm nominal amount trước CCF theo xác nhận nghiệp vụ. Như vậy EAD chỉ cộng phần credit equivalent, không cộng nominal amount vào on-balance.
 
 Chạy `irb_stage.usp_LoadOffBalanceInput @RUN_ID` sau khi Exposure đã được nạp. Procedure resolve CCF bằng `PRODUCT_CODE` và parameter version của run, chỉ chấp nhận mapping đã APPROVED và chỉ tiếp tục khi mỗi source record khớp đúng một mapping. Currency được đặt VND theo contract hiện tại của Exposure. LC_BL account phải ghép được với một Exposure cùng RUN_ID; không tự tạo Exposure độc lập cho LC_BL. Nếu nguồn có nhiều hợp đồng LC_BL trên một account, cần bổ sung contract-level source key trước khi mở rộng loader.
 
