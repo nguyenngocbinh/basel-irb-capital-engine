@@ -27,10 +27,11 @@ Các off-balance contract được tổng hợp theo `RUN_ID + ACCOUNT_ID`, sau 
 Mỗi off-balance record phải thỏa mãn:
 
 - `PARAMETER_VERSION` bằng `EngineRun.PARAMETER_VERSION`.
-- Có đúng một mapping tương ứng `PRODUCT_TYPE + PRODUCT_CODE`.
+- Tra cứu đúng mapping theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`.
 - Mapping ở trạng thái `APPROVED`.
-- `OffBalanceInput.CCF` bằng CCF đã được phê duyệt.
-- `CREDIT_EQUIVALENT_AMOUNT` bằng `ROUND(NOMINAL_AMOUNT × CCF, 4)`.
+- `OffBalanceInput.CCF` phải bằng CCF đã được phê duyệt.
+- `CREDIT_EQUIVALENT_AMOUNT` phải bằng `ROUND(NOMINAL_AMOUNT × CCF, 4)`.
+- Calculation join trực tiếp `irb_param.CCFMapping` theo `PRODUCT_TYPE + PRODUCT_CODE` và dùng CCF đã phê duyệt để tính lại credit equivalent; không dùng CCF staging làm nguồn tính toán.
 
 Nếu run có off-balance records, cần có `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`, cùng parameter version, trạng thái `APPROVED` và số lượng mapping khớp với `irb_param.CCFMapping`.
 
