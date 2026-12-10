@@ -19,14 +19,14 @@ Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định k�
 - Điều kiện môi trường và kết nối nguồn dữ liệu.
 - Thứ tự chạy DDL cho database mới.
 - Phân biệt script cài đặt mới và migration cho database hiện hữu.
-- Chuẩn bị PD floor, CCF mapping và run manifests.
+- Chuẩn bị PD floor, CCF mapping và đăng ký run parameter manifests bằng `irb_control.usp_RegisterRunParameterManifests`.
 - Nạp input, chạy EAD trước Vasicek và đối soát kết quả theo RUN_ID.
 - Quy trình chạy định kỳ, rerun, kiểm thử và xử lý lỗi.
 
 ## Thứ tự triển khai luồng Exposure đến UL
 
 1. Cài đặt schema, run control và input contracts.
-2. Nạp Exposure, CustomerDefault, PDInput và LGDInput.
+2. Nạp Exposure, CustomerDefault, PDInput, LGDInput; nạp và phê duyệt PD Floor đúng parameter version và effective date.
 3. Nạp OffBalanceInput và manifest; phê duyệt CCF mapping khi có off-balance records.
 4. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
 5. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
