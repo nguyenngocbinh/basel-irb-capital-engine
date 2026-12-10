@@ -108,6 +108,7 @@ Kết quả được ghi tại `irb_calc.VasicekRiskAnalytics`, grain `RUN_ID + 
 - `VAR_AMOUNT_99_9 = VAR_RATE_99_9 × EAD_TOTAL`.
 - `UL_AMOUNT_99_9 = UL_RATE_99_9 × EAD_TOTAL`.
 - Amount được làm tròn 4 chữ số thập phân và giữ nguyên currency của Exposure.
+- Summary được nhóm theo `CURRENCY_CODE`; không cộng trực tiếp các amount khác currency.
 - Defaulted exposure đi theo nhánh riêng: `PD_IRB = 1`; EL/VaR amount được tính theo LGD và EAD, còn UL amount để NULL vì không áp dụng performing Vasicek UL cho nhánh này.
 
 Procedure kiểm tra EADResult có đúng một dòng cho mỗi exposure và phải khớp process date, account, customer, exposure class, default flag, currency, methodology version và parameter version của run.
