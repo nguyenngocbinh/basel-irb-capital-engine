@@ -69,16 +69,6 @@ BEGIN
     )
         THROW 52506, 'LC_BL source contains duplicate PROCESS_DATE + ACCOUNT_ID rows; SOURCE_RECORD_ID requires a contract-level key.', 1;
 
-    IF NOT EXISTS
-    (
-        SELECT 1
-        FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND MODUL = 'lc_bl'
-    )
-        THROW 52507, 'LC_BL source has no rows for the EngineRun PROCESS_DATE.', 1;
-
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID))) AS ACCOUNT_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID))) AS CUSTOMER_ID,
