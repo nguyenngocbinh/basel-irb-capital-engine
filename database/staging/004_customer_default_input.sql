@@ -6,7 +6,6 @@ BEGIN
         PROCESS_DATE           date NOT NULL,
         CUSTOMER_ID            varchar(100) NOT NULL,
         DEFAULT_FLAG_CURR      bit NOT NULL,
-        DEFAULT_FLAG_12M       bit NOT NULL,
         SOURCE_SYSTEM          varchar(50) NOT NULL,
         SOURCE_OBJECT          nvarchar(256) NOT NULL,
         LOAD_AT                datetime2(0) NOT NULL
@@ -29,6 +28,6 @@ IF NOT EXISTS
 BEGIN
     CREATE INDEX IX_CustomerDefault_ProcessDate
         ON irb_stage.CustomerDefault (PROCESS_DATE, CUSTOMER_ID)
-        INCLUDE (RUN_ID, DEFAULT_FLAG_CURR, DEFAULT_FLAG_12M);
+        INCLUDE (RUN_ID, DEFAULT_FLAG_CURR);
 END;
 GO
