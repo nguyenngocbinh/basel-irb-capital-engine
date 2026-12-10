@@ -40,10 +40,14 @@ database/
   parameters/        PD, LGD, EAD and related parameter objects
   calculations/      Retail, corporate, EL and capital calculations
   controls/          Data quality and reconciliation procedures
-tests/
-  sql/               SQL Server methodology and regression tests
 config/              Environment-independent configuration examples
 ```
+
+## Data architecture
+
+- Engine schemas and table contracts: [Schema, view and input data catalogue](docs/data-dictionary/schema-view-inputs.md).
+- Engine staging schemas: `irb_ref`, `irb_stage`, `irb_param`, `irb_calc`, `irb_control`.
+- Portfolio EL input integration currently references external source databases. These source objects are documented separately from repository-owned objects; see the catalogue for source-to-target lineage and outstanding metadata checks.
 
 ## Initial implementation boundaries
 
