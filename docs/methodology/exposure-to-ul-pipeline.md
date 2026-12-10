@@ -93,8 +93,7 @@ Defaulted exposure đi theo nhánh riêng:
 - `PD_IRB = 1`.
 - `ASSET_CORRELATION` không áp dụng và để `NULL`.
 - `EL_RATE` và `EL_AMOUNT` được tính với `PD_IRB = 1`.
-- `VAR_RATE_99_9` và `VAR_AMOUNT_99_9` phản ánh conditional PD bằng 1 trong nhánh output.
-- `UL_RATE_99_9` và `UL_AMOUNT_99_9` để `NULL`, không đưa defaulted exposure vào performing Vasicek UL.
+- `VAR_RATE_99_9`, `VAR_AMOUNT_99_9`, `UL_RATE_99_9` và `UL_AMOUNT_99_9` để `NULL`; defaulted exposure không đi qua performing Vasicek VaR/UL.
 
 Cách trình bày nhánh default phải được giữ tách biệt khi tổng hợp báo cáo.
 
