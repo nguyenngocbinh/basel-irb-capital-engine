@@ -70,7 +70,7 @@ Tại snapshot này, query không trả về object thuộc `irb_ref`. Điều �
 | `irb_control` | EngineRun, RunInputManifest, RunParameterManifest, ValidationIssue | Đủ 4 table được liệt kê |
 | `basel_irb` | Vasicek functions, procedures, result tables và views | 2 functions, 2 procedures, 3 tables, 2 views được liệt kê |
 
-Cần lưu ý `irb_stage.CollateralInput`, `CollateralAllocationInput`, `RegulatoryLGDInput` và `usp_ValidateRegulatoryLGDInputs` có trong DDL repository đã kiểm tra, nhưng không xuất hiện trong inventory database snapshot do project owner gửi. Đây là sai khác triển khai cần xác minh. Không kết luận các object này đã được deploy chỉ dựa trên việc chúng tồn tại trong repository.
+**Collateral chưa được triển khai trong phạm vi database hiện tại.** Các object `CollateralInput`, `CollateralAllocationInput`, `RegulatoryLGDInput` và `usp_ValidateRegulatoryLGDInputs` mới là phần thiết kế/DDL trong repository, chưa phải chức năng runtime đã triển khai. Không đưa các object này vào danh sách chức năng đang vận hành và không giả định đã có collateral calculation, allocation hoặc CRM treatment. Khi triển khai cần có migration/DDL, loader, validation, calculation logic và integration tests riêng.
 
 Tương tự, DDL khởi tạo tạo `basel_irb` objects trong các script/module riêng; schema này không được liệt kê trong `database/reference/001_schema.sql` tại phiên bản đã đối chiếu. Việc schema tồn tại trong database hiện tại đã được xác nhận độc lập bởi metadata.
 
@@ -107,7 +107,7 @@ Theo DDL chuẩn và migration 014, ba constraint có miền dữ liệu:
 | `CK_LGDCalibration_DT` | `LGD_DT >= 0 AND LGD_DT <= 1.05` |
 | `CK_LGDCalibration_Regulatory` | NULL hoặc giá trị từ 0 đến 1.05 |
 
-Project owner đã truy vấn definition của ba constraint nhưng chưa đưa phần kết quả `definition` trong nội dung được gửi. Vì vậy, trạng thái thực tế của từng điều kiện chưa thể xác nhận chỉ bằng output hiện tại. Cần đối chiếu trực tiếp ba definition với điều kiện trên; không suy luận giá trị constraint thực tế từ DDL repository.
+Kết quả truy vấn catalog ngày 10/12/2026 xác nhận cả ba constraint đang áp dụng đúng miền [0, 1.05]. Cả ba đều có `is_disabled = 0` và `is_not_trusted = 0`, nghĩa là constraint đang được bật và được SQL Server tin cậy.
 
 Giới hạn 1.05 là data contract của model/input hiện tại, không tự động xác nhận mọi giá trị trên 1.00 là regulatory-eligible hoặc đã được phê duyệt.
 
@@ -230,9 +230,9 @@ Procedure điều phối được mô tả trong SQL nghiệp vụ: `basel.usp_C
 ## 8. Kiểm soát triển khai và các sai khác cần xác minh
 
 1. Đối chiếu inventory object thực tế với DDL repository theo từng môi trường.
-2. Xác minh các object collateral/Regulatory LGD có trong DDL nhưng vắng trong inventory snapshot.
-3. Kiểm tra definition thực tế của ba `LGDCalibration` CHECK constraints; output constraint definition chưa được cung cấp.
-4. Kiểm tra có hay không cột legacy `PDCalibration.PD_FLOOR`; nếu có, kiểm tra dữ liệu trước migration 015.
+2. Collateral chưa triển khai; không coi các DDL/object collateral trong repository là runtime capability. Chỉ chuyển trạng thái khi hoàn tất triển khai và kiểm thử riêng.
+3. Đã xác nhận ba `LGDCalibration` CHECK constraints đều giới hạn [0, 1.05], đang enabled và trusted.
+4. Đã xác nhận `irb_param.PDCalibration` không có cột `PD_FLOOR`; không còn duplicate column ở database snapshot hiện tại.
 5. Xác minh `PDCalibration` vẫn là registry chưa được runtime procedure sử dụng; không coi đây là calculation input.
 6. Xác minh `LGDCalibration` chỉ được Regulatory LGD validator sử dụng; không thay thế `LGDInput` trong Vasicek.
 7. Đối chiếu đủ source/view permissions, row grain, key uniqueness, nullability và index trước khi chạy loader.
