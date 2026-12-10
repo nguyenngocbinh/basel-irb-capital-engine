@@ -193,8 +193,6 @@ Các giá trị `EXPOSURE_CLASS` hiện được hỗ trợ trong contract gồm
 
 ### 5.3 Nạp Customer Default và PD/LGD
 
-Chạy theo thứ tự:
-
 Thực hiện nạp theo đúng thứ tự dưới đây:
 
     EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
