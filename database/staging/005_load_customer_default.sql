@@ -15,6 +15,8 @@ BEGIN
         @CUSTOMER_COUNT bigint,
         @EXPOSURE_COUNT bigint,
         @UPDATED_EXPOSURE_COUNT bigint,
+        @RAW_SOURCE_ROW_COUNT bigint,
+        @VALID_SOURCE_ROW_COUNT bigint,
         @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_CustomerDefaultSource';
 
     IF @RUN_ID IS NULL
@@ -42,6 +44,26 @@ BEGIN
         DEFAULT_FLAG_CURR bit NOT NULL,
         DEFAULT_FLAG_12M  bit NOT NULL
     );
+
+    SELECT
+        @RAW_SOURCE_ROW_COUNT = COUNT_BIG(*),
+        @VALID_SOURCE_ROW_COUNT = SUM
+        (
+            CASE
+                WHEN TRY_CONVERT(float, CURRENT_GB) IN (0, 1)
+                THEN CONVERT(bigint, 1)
+                ELSE CONVERT(bigint, 0)
+            END
+        )
+    FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
+    WHERE PROCESS_DATE >= @PROCESS_DATE
+      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+
+    IF @RAW_SOURCE_ROW_COUNT = 0
+        THROW 52214, 'Customer default raw source has no rows for the EngineRun PROCESS_DATE. Check source snapshot date.', 1;
+
+    IF @VALID_SOURCE_ROW_COUNT = 0
+        THROW 52215, 'Customer default source rows exist for PROCESS_DATE, but no rows have CURRENT_GB in the supported {0,1} domain.', 1;
 
     IF EXISTS
     (
@@ -89,7 +111,7 @@ BEGIN
     FROM #CustomerDefaultSource;
 
     IF @SOURCE_ROW_COUNT = 0
-        THROW 52207, 'Customer default source has no rows for the EngineRun PROCESS_DATE.', 1;
+        THROW 52216, 'Customer default source view returned no usable rows for the EngineRun PROCESS_DATE. Compare raw source rows and valid flag rows for this date.', 1;
 
     SELECT @EXPOSURE_COUNT = COUNT_BIG(*)
     FROM irb_stage.Exposure
