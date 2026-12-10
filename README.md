@@ -31,6 +31,7 @@ Các năng lực dự kiến:
 
 ```text
 docs/
+  deployment/        Hướng dẫn triển khai lần đầu và vận hành định kỳ
   methodology/       Quyết định phương pháp luận và đặc tả tính toán
   regulatory/        Mapping quy định và sổ theo dõi diễn giải
   data-dictionary/   Data contract cho dữ liệu đầu vào/đầu ra
@@ -45,6 +46,7 @@ config/              Cấu hình mẫu độc lập với môi trường
 
 ## Kiến trúc dữ liệu
 
+- Hướng dẫn triển khai database lần đầu và vận hành định kỳ: [Hướng dẫn triển khai và vận hành](docs/deployment/initial-deployment-and-periodic-operations.md).
 - Danh mục schema, view và dữ liệu đầu vào: [Schema, view và dữ liệu đầu vào](docs/data-dictionary/schema-view-inputs.md).
 - Các schema của Engine: `irb_ref`, `irb_stage`, `irb_param`, `irb_calc`, `irb_control`.
 - Luồng hoàn chỉnh Exposure → PD → LGD → EAD → Vasicek → UL: [Exposure-to-UL pipeline](docs/methodology/exposure-to-ul-pipeline.md).
