@@ -19,7 +19,9 @@ jobs:
           test -f database/reference/001_schema.sql
           test -f database/staging/002_input_contract.sql
           test -f database/parameters/003_parameter_contract.sql
+          test -f database/controls/006_register_run_parameter_manifests.sql
           test -f tests/sql/001_input_contract_tests.sql
+          test -f tests/sql/controls/01_test_run_parameter_manifest_registration.sql
           if grep -RInE 'TODO[[:space:]]*=[[:space:]]*true|SELECT[[:space:]]+\*' database; then
             echo "Review flagged SQL patterns before merge."
             exit 1

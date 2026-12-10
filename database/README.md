@@ -19,20 +19,21 @@ Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định k�
 - Điều kiện môi trường và kết nối nguồn dữ liệu.
 - Thứ tự chạy DDL cho database mới.
 - Phân biệt script cài đặt mới và migration cho database hiện hữu.
-- Chuẩn bị PD floor, CCF mapping và run manifests.
+- Chuẩn bị PD floor, CCF mapping và đăng ký run parameter manifests bằng `irb_control.usp_RegisterRunParameterManifests`.
 - Nạp input, chạy EAD trước Vasicek và đối soát kết quả theo RUN_ID.
 - Quy trình chạy định kỳ, rerun, kiểm thử và xử lý lỗi.
 
 ## Thứ tự triển khai luồng Exposure đến UL
 
 1. Cài đặt schema, run control và input contracts.
-2. Nạp Exposure, CustomerDefault, PDInput và LGDInput.
+2. Nạp Exposure, CustomerDefault, PDInput, LGDInput; nạp và phê duyệt PD Floor đúng parameter version và effective date.
 3. Nạp OffBalanceInput và manifest; phê duyệt CCF mapping khi có off-balance records.
-4. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
-5. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
-6. Với database đã triển khai Vasicek trước đó, đánh giá và chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
-7. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
-8. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
+4. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` nếu run có off-balance records.
+5. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
+6. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
+7. Với database đã triển khai Vasicek trước đó, đánh giá và chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
+8. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
+9. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
 
 ## Migration parameter và Regulatory LGD
 

@@ -10,12 +10,13 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 2. Nạp `irb_stage.Exposure`.
 3. Chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để lấy `CURRENT_GB` và `DEFAULT_FLAG` từ `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`.
 4. Chạy `irb_stage.usp_LoadPortfolioELInputs @RUN_ID` để nạp PD/LGD từ hai view Portfolio EL vào `irb_stage.PDInput` và `irb_stage.LGDInput`.
-5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run; ghi nhận `irb_control.RunParameterManifest` với `PARAMETER_TYPE = 'PD_FLOOR'` và trạng thái `APPROVED`.
+5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
 6. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
 7. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
-8. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
-9. Chạy validation của run.
-10. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
+8. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
+9. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
+10. Chạy validation của run.
+11. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
 
 ## 3. Mapping PD/LGD
 
@@ -58,34 +59,18 @@ PD floor được tra theo:
 
 Mỗi performing exposure phải có đúng một floor đã được phê duyệt. Không tự seed giá trị floor và không tự gán floor theo tên sản phẩm. Parameter version phải được ghi trong `RunParameterManifest`.
 
-Ví dụ ghi nhận parameter manifest sau khi đã hoàn tất quy trình phê duyệt:
+Sau khi `PDFloor` đã được phê duyệt và `OFF_BALANCE_INPUT` manifest đã được ghi nhận, đăng ký parameter manifest bằng một lệnh:
 
 ```sql
-DECLARE @RUN_ID bigint = 1;
-
-INSERT INTO irb_control.RunParameterManifest
-(
-    RUN_ID, PARAMETER_TYPE, PARAMETER_VERSION, APPROVAL_STATUS,
-    EFFECTIVE_DATE, PARAMETER_COUNT
-)
-SELECT
-    r.RUN_ID,
-    'PD_FLOOR',
-    r.PARAMETER_VERSION,
-    'APPROVED',
-    r.PROCESS_DATE,
-    COUNT(*)
-FROM irb_control.EngineRun AS r
-INNER JOIN irb_param.PDFloor AS f
-    ON f.PARAMETER_VERSION = r.PARAMETER_VERSION
-   AND f.EFFECTIVE_FROM <= r.PROCESS_DATE
-   AND (f.EFFECTIVE_TO IS NULL OR f.EFFECTIVE_TO >= r.PROCESS_DATE)
-   AND f.APPROVAL_STATUS = 'APPROVED'
-WHERE r.RUN_ID = @RUN_ID
-GROUP BY r.RUN_ID, r.PARAMETER_VERSION, r.PROCESS_DATE;
+EXEC irb_control.usp_RegisterRunParameterManifests
+    @RUN_ID = 1;
 ```
 
-Không chạy đoạn lệnh này trước khi các floor đã được phê duyệt theo governance của ngân hàng. Manifest chỉ ghi nhận version và trạng thái phê duyệt; nó không thay thế hồ sơ phê duyệt parameter.
+Procedure tự resolve `PROCESS_DATE` và `PARAMETER_VERSION` từ `EngineRun`. `PD_FLOOR` luôn được đăng ký; `CCF_MAPPING` chỉ được đăng ký nếu run có off-balance records. Khi population off-balance bằng 0, `OFF_BALANCE_INPUT` manifest vẫn bắt buộc nhưng CCF manifest không cần thiết.
+
+`EFFECTIVE_DATE` trong manifest là `PROCESS_DATE` của run. Ngày hiệu lực thực tế của PD Floor được xác định bằng `EFFECTIVE_FROM` và `EFFECTIVE_TO` trong `irb_param.PDFloor`. `PARAMETER_COUNT` là số dòng parameter đã được phê duyệt và có hiệu lực, không phải số exposure.
+
+Procedure có tính idempotent: chạy lại cùng run với các trường manifest không đổi thì không tạo bản ghi trùng. Nếu version, approval status, effective date hoặc parameter count khác manifest đã ghi nhận, procedure dừng thay vì cập nhật. Manifest hiện lưu version, ngày hiệu lực và số lượng; nội dung parameter rows vẫn phải được bảo vệ bằng governance và quyền truy cập. Calculation tiếp tục kiểm tra coverage chính xác ở cấp exposure/record.
 
 ## 6. Phân loại correlation
 
@@ -125,4 +110,4 @@ EXEC irb_calc.usp_CalculateEAD @RUN_ID = 1;
 EXEC basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID = 1;
 ```
 
-Trước khi chạy calculation, cần bảo đảm Exposure, PDInput, LGDInput, CustomerDefault, PD floor và RunParameterManifest đã được nạp/kiểm soát đầy đủ.
+Trước khi chạy calculation, cần bảo đảm Exposure, PDInput, LGDInput, CustomerDefault, PD floor, OffBalanceInput, các input manifests và parameter manifests đã được nạp/kiểm soát đầy đủ. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` sau khi ghi `OFF_BALANCE_INPUT` manifest và trước EAD.
