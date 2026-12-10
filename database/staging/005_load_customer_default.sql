@@ -51,10 +51,10 @@ BEGIN
               CUSTOMER_ID IS NULL
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
-              OR TRY_CONVERT(decimal(10,4), CURRENT_GB) IS NULL
-              OR TRY_CONVERT(decimal(10,4), CURRENT_GB) NOT IN (0, 1)
-              OR TRY_CONVERT(decimal(10,4), DEFAULT_FLAG) IS NULL
-              OR TRY_CONVERT(decimal(10,4), DEFAULT_FLAG) NOT IN (0, 1)
+              OR TRY_CONVERT(float, CURRENT_GB) IS NULL
+              OR TRY_CONVERT(float, CURRENT_GB) NOT IN (0, 1)
+              OR TRY_CONVERT(float, DEFAULT_FLAG) IS NULL
+              OR TRY_CONVERT(float, DEFAULT_FLAG) NOT IN (0, 1)
           )
     )
         THROW 52205, 'Customer default source contains missing identifiers or flags outside the 0/1 domain.', 1;
@@ -78,8 +78,8 @@ BEGIN
     )
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))),
-        CONVERT(bit, TRY_CONVERT(decimal(10,4), CURRENT_GB)),
-        CONVERT(bit, TRY_CONVERT(decimal(10,4), DEFAULT_FLAG))
+        CONVERT(bit, TRY_CONVERT(float, CURRENT_GB)),
+        CONVERT(bit, TRY_CONVERT(float, DEFAULT_FLAG))
     FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
     WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
