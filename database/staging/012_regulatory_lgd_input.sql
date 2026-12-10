@@ -13,6 +13,7 @@ BEGIN
         COLLATERAL_TREATMENT   varchar(30) NOT NULL,
         PARAMETER_VERSION      varchar(30) NOT NULL,
         RULE_REFERENCE         nvarchar(500) NOT NULL,
+        EVIDENCE_REFERENCE     nvarchar(500) NOT NULL,
         SOURCE_SYSTEM          varchar(50) NOT NULL,
         SOURCE_RECORD_ID       varchar(150) NOT NULL,
         LOAD_AT                datetime2(0) NOT NULL
