@@ -188,8 +188,8 @@ BEGIN
               OR l.EXPOSURE_ID IS NULL
               OR p.PROCESS_DATE <> @PROCESS_DATE
               OR l.PROCESS_DATE <> @PROCESS_DATE
-              OR p.ACCOUNT_ID <> e.ACCOUNT_ID
-              OR l.ACCOUNT_ID <> e.ACCOUNT_ID
+              OR p.ACCOUNT_ID <> LTRIM(RTRIM(e.ACCOUNT_ID))
+              OR l.ACCOUNT_ID <> LTRIM(RTRIM(e.ACCOUNT_ID))
               OR p.PD_TTC IS NULL
               OR p.PD_TTC < 0 OR p.PD_TTC > 1
               OR l.LGD_BE IS NULL OR l.LGD_BE < 0 OR l.LGD_BE > 1.05
@@ -220,7 +220,7 @@ BEGIN
         FROM irb_stage.Exposure AS e
         LEFT JOIN irb_stage.CustomerDefault AS d
             ON d.RUN_ID = e.RUN_ID
-           AND d.CUSTOMER_ID = e.CUSTOMER_ID
+           AND d.CUSTOMER_ID = LTRIM(RTRIM(e.CUSTOMER_ID))
         WHERE e.RUN_ID = @RUN_ID
           AND
           (
