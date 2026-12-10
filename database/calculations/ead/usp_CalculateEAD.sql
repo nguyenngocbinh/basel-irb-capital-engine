@@ -44,6 +44,7 @@ BEGIN
        OR OBJECT_ID(N'irb_calc.EADResult', N'U') IS NULL
        OR OBJECT_ID(N'irb_control.RunInputManifest', N'U') IS NULL
        OR OBJECT_ID(N'irb_control.RunParameterManifest', N'U') IS NULL
+       OR OBJECT_ID(N'irb_param.CCFMapping', N'U') IS NULL
         THROW 52713, 'One or more required EAD objects are missing.', 1;
 
     IF NOT EXISTS

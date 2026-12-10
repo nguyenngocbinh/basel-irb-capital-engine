@@ -47,6 +47,7 @@ config/              Cấu hình mẫu độc lập với môi trường
 
 - Danh mục schema, view và dữ liệu đầu vào: [Schema, view và dữ liệu đầu vào](docs/data-dictionary/schema-view-inputs.md).
 - Các schema của Engine: `irb_ref`, `irb_stage`, `irb_param`, `irb_calc`, `irb_control`.
+- Luồng hoàn chỉnh Exposure → PD → LGD → EAD → Vasicek → UL: [Exposure-to-UL pipeline](docs/methodology/exposure-to-ul-pipeline.md).
 - Luồng staging và tính toán Vasicek theo `RUN_ID`: [Run-based Vasicek pipeline](docs/methodology/run-based-vasicek-pipeline.md).
 - Nền tảng tính toán EAD: [EAD calculation foundation](docs/methodology/ead-calculation-foundation.md).
 - Nền tảng Regulatory LGD và Collateral: [Regulatory LGD & Collateral foundation](docs/methodology/regulatory-lgd-collateral-foundation.md).

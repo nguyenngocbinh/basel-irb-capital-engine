@@ -15,6 +15,10 @@ Sử dụng thống nhất các trạng thái sau:
 Không được xem một giả định ở trạng thái đề xuất là methodology đã được phê duyệt.
 
 
+## Exposure đến UL
+
+- `exposure-to-ul-pipeline.md`: luồng Exposure → PD → LGD → EAD → Vasicek → UL, sử dụng nguồn PD/LGD hiện tại và EAD foundation. Trạng thái: triển khai risk analytics; chưa xác nhận regulatory capital compliance.
+
 ## Regulatory LGD và Collateral
 
 - `regulatory-lgd-collateral-foundation.md`: đặc tả staging và validation foundation. Trạng thái: nền tảng data contract; chưa có regulatory haircut, collateral eligibility hoặc công thức Regulatory LGD được phê duyệt.

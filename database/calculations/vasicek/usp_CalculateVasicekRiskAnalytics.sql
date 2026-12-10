@@ -112,6 +112,7 @@ BEGIN
         @EXPOSURE_COUNT bigint,
         @PD_COUNT bigint,
         @LGD_COUNT bigint,
+        @EAD_COUNT bigint,
         @RESULT_COUNT bigint,
         @PD_FLOOR_COUNT int,
         @MANIFEST_PD_FLOOR_COUNT int;
@@ -139,7 +140,9 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.PDInput', N'U') IS NULL
        OR OBJECT_ID(N'irb_stage.LGDInput', N'U') IS NULL
        OR OBJECT_ID(N'irb_stage.Exposure', N'U') IS NULL
-        THROW 52605, 'One or more required staging tables are missing.', 1;
+       OR OBJECT_ID(N'irb_calc.EADResult', N'U') IS NULL
+       OR OBJECT_ID(N'irb_calc.VasicekRiskAnalytics', N'U') IS NULL
+        THROW 52605, 'One or more required staging or calculation tables are missing.', 1;
 
     IF NOT EXISTS
     (
@@ -209,11 +212,43 @@ BEGIN
     FROM irb_stage.LGDInput
     WHERE RUN_ID = @RUN_ID;
 
+    SELECT @EAD_COUNT = COUNT_BIG(*)
+    FROM irb_calc.EADResult
+    WHERE RUN_ID = @RUN_ID;
+
     IF @EXPOSURE_COUNT = 0
         THROW 52607, 'No staged exposures exist for the supplied RUN_ID.', 1;
 
-    IF @PD_COUNT <> @EXPOSURE_COUNT OR @LGD_COUNT <> @EXPOSURE_COUNT
-        THROW 52608, 'Exposure, PDInput and LGDInput row counts must reconcile one-to-one.', 1;
+    IF @PD_COUNT <> @EXPOSURE_COUNT
+       OR @LGD_COUNT <> @EXPOSURE_COUNT
+       OR @EAD_COUNT <> @EXPOSURE_COUNT
+        THROW 52608, 'Exposure, PDInput, LGDInput and EADResult row counts must reconcile one-to-one.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM irb_stage.Exposure AS e
+        LEFT JOIN irb_calc.EADResult AS a
+            ON a.RUN_ID = e.RUN_ID
+           AND a.EXPOSURE_ID = e.EXPOSURE_ID
+        WHERE e.RUN_ID = @RUN_ID
+          AND
+          (
+              a.EXPOSURE_ID IS NULL
+              OR a.PROCESS_DATE <> @PROCESS_DATE
+              OR a.ACCOUNT_ID <> e.ACCOUNT_ID
+              OR ISNULL(a.CUSTOMER_ID, '') <> ISNULL(e.CUSTOMER_ID, '')
+              OR a.EXPOSURE_CLASS <> e.EXPOSURE_CLASS
+              OR a.DEFAULT_FLAG IS NULL
+              OR a.DEFAULT_FLAG <> e.DEFAULT_FLAG
+              OR a.CURRENCY_CODE <> e.CURRENCY_CODE
+              OR a.TOTAL_EAD IS NULL
+              OR a.TOTAL_EAD < 0
+              OR a.METHODOLOGY_VERSION <> @METHODOLOGY_VERSION
+              OR a.PARAMETER_VERSION <> @PARAMETER_VERSION
+          )
+    )
+        THROW 52620, 'EADResult is missing or inconsistent with the staged exposure snapshot.', 1;
 
     IF EXISTS
     (
@@ -391,6 +426,8 @@ BEGIN
         POOL_NAME varchar(100) NOT NULL,
         EXPOSURE_CLASS varchar(30) NOT NULL,
         DEFAULT_FLAG bit NOT NULL,
+        CURRENCY_CODE char(3) NOT NULL,
+        EAD_TOTAL decimal(28,4) NOT NULL,
         PD_SOURCE decimal(19,12) NOT NULL,
         PD_FLOOR decimal(19,12) NULL,
         PD_IRB decimal(19,12) NOT NULL,
@@ -400,8 +437,16 @@ BEGIN
         CONDITIONAL_PD_99_9 decimal(19,12) NULL,
         EL_RATE_BE decimal(19,12) NOT NULL,
         EL_RATE_DT decimal(19,12) NOT NULL,
+        VAR_RATE_99_9_BE decimal(19,12) NULL,
+        VAR_RATE_99_9_DT decimal(19,12) NULL,
         UL_RATE_99_9_BE decimal(19,12) NULL,
-        UL_RATE_99_9_DT decimal(19,12) NULL
+        UL_RATE_99_9_DT decimal(19,12) NULL,
+        EL_AMOUNT_BE decimal(28,4) NOT NULL,
+        EL_AMOUNT_DT decimal(28,4) NOT NULL,
+        VAR_AMOUNT_99_9_BE decimal(28,4) NOT NULL,
+        VAR_AMOUNT_99_9_DT decimal(28,4) NOT NULL,
+        UL_AMOUNT_99_9_BE decimal(28,4) NULL,
+        UL_AMOUNT_99_9_DT decimal(28,4) NULL
     );
 
     ;WITH InputRows AS
@@ -415,6 +460,8 @@ BEGIN
             p.POOL_NAME,
             e.EXPOSURE_CLASS,
             e.DEFAULT_FLAG,
+            a.CURRENCY_CODE,
+            a.TOTAL_EAD AS EAD_TOTAL,
             p.PD_TTC AS PD_SOURCE,
             CASE WHEN e.DEFAULT_FLAG = 1 THEN NULL ELSE f.PD_FLOOR END AS PD_FLOOR,
             l.LGD_BE AS LGD_BE_SOURCE,
@@ -431,6 +478,9 @@ BEGIN
         INNER JOIN irb_stage.LGDInput AS l
             ON l.RUN_ID = e.RUN_ID
            AND l.EXPOSURE_ID = e.EXPOSURE_ID
+        INNER JOIN irb_calc.EADResult AS a
+            ON a.RUN_ID = e.RUN_ID
+           AND a.EXPOSURE_ID = e.EXPOSURE_ID
         LEFT JOIN irb_param.PDFloor AS f
             ON e.DEFAULT_FLAG = 0
            AND f.PARAMETER_VERSION = @PARAMETER_VERSION
@@ -481,9 +531,13 @@ BEGIN
     INSERT INTO #VasicekResult
     (
         RUN_ID, PROCESS_DATE, EXPOSURE_ID, ACCOUNT_ID, CUSTOMER_ID, POOL_NAME,
-        EXPOSURE_CLASS, DEFAULT_FLAG, PD_SOURCE, PD_FLOOR, PD_IRB,
+        EXPOSURE_CLASS, DEFAULT_FLAG, CURRENCY_CODE, EAD_TOTAL,
+        PD_SOURCE, PD_FLOOR, PD_IRB,
         LGD_BE_SOURCE, LGD_DT_SOURCE, ASSET_CORRELATION, CONDITIONAL_PD_99_9,
-        EL_RATE_BE, EL_RATE_DT, UL_RATE_99_9_BE, UL_RATE_99_9_DT
+        EL_RATE_BE, EL_RATE_DT, VAR_RATE_99_9_BE, VAR_RATE_99_9_DT,
+        UL_RATE_99_9_BE, UL_RATE_99_9_DT,
+        EL_AMOUNT_BE, EL_AMOUNT_DT, VAR_AMOUNT_99_9_BE, VAR_AMOUNT_99_9_DT,
+        UL_AMOUNT_99_9_BE, UL_AMOUNT_99_9_DT
     )
     SELECT
         RUN_ID,
@@ -494,6 +548,8 @@ BEGIN
         POOL_NAME,
         EXPOSURE_CLASS,
         DEFAULT_FLAG,
+        CURRENCY_CODE,
+        EAD_TOTAL,
         PD_SOURCE,
         PD_FLOOR,
         PD_IRB,
@@ -503,11 +559,35 @@ BEGIN
         CONDITIONAL_PD_99_9,
         PD_IRB * LGD_BE_SOURCE,
         PD_IRB * LGD_DT_SOURCE,
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL ELSE CONDITIONAL_PD_99_9 * LGD_BE_SOURCE END,
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL ELSE CONDITIONAL_PD_99_9 * LGD_DT_SOURCE END,
         CASE WHEN DEFAULT_FLAG = 1 THEN NULL
              ELSE LGD_BE_SOURCE * (CONDITIONAL_PD_99_9 - PD_IRB) END,
         CASE WHEN DEFAULT_FLAG = 1 THEN NULL
-             ELSE LGD_DT_SOURCE * (CONDITIONAL_PD_99_9 - PD_IRB) END
+             ELSE LGD_DT_SOURCE * (CONDITIONAL_PD_99_9 - PD_IRB) END,
+        TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (PD_IRB * LGD_BE_SOURCE), 4)),
+        TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (PD_IRB * LGD_DT_SOURCE), 4)),
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL
+             ELSE TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (CONDITIONAL_PD_99_9 * LGD_BE_SOURCE), 4)) END,
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL
+             ELSE TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (CONDITIONAL_PD_99_9 * LGD_DT_SOURCE), 4)) END,
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL
+             ELSE TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (LGD_BE_SOURCE * (CONDITIONAL_PD_99_9 - PD_IRB)), 4)) END,
+        CASE WHEN DEFAULT_FLAG = 1 THEN NULL
+             ELSE TRY_CONVERT(decimal(28,4), ROUND(EAD_TOTAL * (LGD_DT_SOURCE * (CONDITIONAL_PD_99_9 - PD_IRB)), 4)) END
     FROM RiskRows;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM #VasicekResult
+        WHERE EL_AMOUNT_BE IS NULL
+           OR EL_AMOUNT_DT IS NULL
+           OR (DEFAULT_FLAG = 0 AND
+               (VAR_AMOUNT_99_9_BE IS NULL OR VAR_AMOUNT_99_9_DT IS NULL
+                OR UL_AMOUNT_99_9_BE IS NULL OR UL_AMOUNT_99_9_DT IS NULL))
+    )
+        THROW 52621, 'Risk amount calculation exceeded the supported decimal precision.', 1;
 
     SELECT @RESULT_COUNT = COUNT_BIG(*) FROM #VasicekResult;
 
@@ -523,16 +603,24 @@ BEGIN
         INSERT INTO irb_calc.VasicekRiskAnalytics
         (
             RUN_ID, PROCESS_DATE, EXPOSURE_ID, ACCOUNT_ID, CUSTOMER_ID, POOL_NAME,
-            EXPOSURE_CLASS, DEFAULT_FLAG, PD_SOURCE, PD_FLOOR, PD_IRB,
+            EXPOSURE_CLASS, DEFAULT_FLAG, CURRENCY_CODE, EAD_TOTAL,
+            PD_SOURCE, PD_FLOOR, PD_IRB,
             LGD_BE_SOURCE, LGD_DT_SOURCE, ASSET_CORRELATION, CONDITIONAL_PD_99_9,
-            EL_RATE_BE, EL_RATE_DT, UL_RATE_99_9_BE, UL_RATE_99_9_DT,
+            EL_RATE_BE, EL_RATE_DT, VAR_RATE_99_9_BE, VAR_RATE_99_9_DT,
+            UL_RATE_99_9_BE, UL_RATE_99_9_DT,
+            EL_AMOUNT_BE, EL_AMOUNT_DT, VAR_AMOUNT_99_9_BE, VAR_AMOUNT_99_9_DT,
+            UL_AMOUNT_99_9_BE, UL_AMOUNT_99_9_DT,
             METHODOLOGY_VERSION, PARAMETER_VERSION
         )
         SELECT
             RUN_ID, PROCESS_DATE, EXPOSURE_ID, ACCOUNT_ID, CUSTOMER_ID, POOL_NAME,
-            EXPOSURE_CLASS, DEFAULT_FLAG, PD_SOURCE, PD_FLOOR, PD_IRB,
+            EXPOSURE_CLASS, DEFAULT_FLAG, CURRENCY_CODE, EAD_TOTAL,
+            PD_SOURCE, PD_FLOOR, PD_IRB,
             LGD_BE_SOURCE, LGD_DT_SOURCE, ASSET_CORRELATION, CONDITIONAL_PD_99_9,
-            EL_RATE_BE, EL_RATE_DT, UL_RATE_99_9_BE, UL_RATE_99_9_DT,
+            EL_RATE_BE, EL_RATE_DT, VAR_RATE_99_9_BE, VAR_RATE_99_9_DT,
+            UL_RATE_99_9_BE, UL_RATE_99_9_DT,
+            EL_AMOUNT_BE, EL_AMOUNT_DT, VAR_AMOUNT_99_9_BE, VAR_AMOUNT_99_9_DT,
+            UL_AMOUNT_99_9_BE, UL_AMOUNT_99_9_DT,
             @METHODOLOGY_VERSION, @PARAMETER_VERSION
         FROM #VasicekResult;
 
@@ -548,10 +636,19 @@ BEGIN
     SELECT
         @RUN_ID AS RUN_ID,
         @PROCESS_DATE AS PROCESS_DATE,
+        CURRENCY_CODE,
         @EXPOSURE_COUNT AS EXPOSURE_COUNT,
         @RESULT_COUNT AS RESULT_COUNT,
         SUM(CONVERT(bigint, DEFAULT_FLAG)) AS DEFAULT_EXPOSURE_COUNT,
-        SUM(CASE WHEN DEFAULT_FLAG = 0 THEN CONVERT(bigint, 1) ELSE CONVERT(bigint, 0) END) AS PERFORMING_EXPOSURE_COUNT
-    FROM #VasicekResult;
+        SUM(CASE WHEN DEFAULT_FLAG = 0 THEN CONVERT(bigint, 1) ELSE CONVERT(bigint, 0) END) AS PERFORMING_EXPOSURE_COUNT,
+        SUM(EAD_TOTAL) AS TOTAL_EAD,
+        SUM(EL_AMOUNT_BE) AS TOTAL_EL_BE,
+        SUM(EL_AMOUNT_DT) AS TOTAL_EL_DT,
+        SUM(VAR_AMOUNT_99_9_BE) AS TOTAL_VAR_99_9_BE,
+        SUM(VAR_AMOUNT_99_9_DT) AS TOTAL_VAR_99_9_DT,
+        SUM(UL_AMOUNT_99_9_BE) AS TOTAL_UL_99_9_BE,
+        SUM(UL_AMOUNT_99_9_DT) AS TOTAL_UL_99_9_DT
+    FROM #VasicekResult
+    GROUP BY CURRENCY_CODE;
 END;
 GO
