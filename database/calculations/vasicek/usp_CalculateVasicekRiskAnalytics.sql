@@ -112,7 +112,9 @@ BEGIN
         @EXPOSURE_COUNT bigint,
         @PD_COUNT bigint,
         @LGD_COUNT bigint,
-        @RESULT_COUNT bigint;
+        @RESULT_COUNT bigint,
+        @PD_FLOOR_COUNT int,
+        @MANIFEST_PD_FLOOR_COUNT int;
 
     IF @RUN_ID IS NULL
         THROW 52601, 'RUN_ID is required.', 1;
@@ -150,6 +152,49 @@ BEGIN
           AND PARAMETER_COUNT > 0
     )
         THROW 52606, 'An approved PD_FLOOR parameter manifest is required for this run.', 1;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM irb_control.RunInputManifest
+        WHERE RUN_ID = @RUN_ID
+          AND INPUT_NAME = 'CUSTOMER_DEFAULT'
+    )
+       OR NOT EXISTS
+    (
+        SELECT 1
+        FROM irb_control.RunInputManifest
+        WHERE RUN_ID = @RUN_ID
+          AND INPUT_NAME = 'PD_INPUT'
+    )
+       OR NOT EXISTS
+    (
+        SELECT 1
+        FROM irb_control.RunInputManifest
+        WHERE RUN_ID = @RUN_ID
+          AND INPUT_NAME = 'LGD_INPUT'
+    )
+        THROW 52616, 'Run input manifests for CUSTOMER_DEFAULT, PD_INPUT and LGD_INPUT are required.', 1;
+
+    SELECT @MANIFEST_PD_FLOOR_COUNT = PARAMETER_COUNT
+    FROM irb_control.RunParameterManifest
+    WHERE RUN_ID = @RUN_ID
+      AND PARAMETER_TYPE = 'PD_FLOOR'
+      AND PARAMETER_VERSION = @PARAMETER_VERSION
+      AND APPROVAL_STATUS = 'APPROVED'
+      AND EFFECTIVE_DATE <= @PROCESS_DATE;
+
+    SELECT @PD_FLOOR_COUNT = COUNT(*)
+    FROM irb_param.PDFloor
+    WHERE PARAMETER_VERSION = @PARAMETER_VERSION
+      AND EFFECTIVE_FROM <= @PROCESS_DATE
+      AND (EFFECTIVE_TO IS NULL OR EFFECTIVE_TO >= @PROCESS_DATE)
+      AND APPROVAL_STATUS = 'APPROVED';
+
+    IF @MANIFEST_PD_FLOOR_COUNT IS NULL
+       OR @MANIFEST_PD_FLOOR_COUNT <= 0
+       OR @PD_FLOOR_COUNT <> @MANIFEST_PD_FLOOR_COUNT
+        THROW 52617, 'Approved PD_FLOOR rows do not reconcile to the run parameter manifest.', 1;
 
     SELECT @EXPOSURE_COUNT = COUNT_BIG(*)
     FROM irb_stage.Exposure
