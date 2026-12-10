@@ -23,7 +23,7 @@ SELECT
     b.MOB,
     b.CUS_SEGMENT,
     b.MODUL,
-    b.OS_AMOUNT,
+    COALESCE(b.OS_AMOUNT, 0) AS OS_AMOUNT,
     b.SEGMENT_LV1,
     b.SEGMENT_LV2,
     b.DPD_CONTRACT,
