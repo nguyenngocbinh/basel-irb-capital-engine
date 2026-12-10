@@ -14,7 +14,7 @@ BEGIN
         CONSTRAINT PK_CollateralAllocationInput
             PRIMARY KEY (RUN_ID, EXPOSURE_ID, COLLATERAL_ID),
         CONSTRAINT UQ_CollateralAllocationInput_SourceRecord
-            UNIQUE (RUN_ID, SOURCE_RECORD_ID),
+            UNIQUE (RUN_ID, SOURCE_SYSTEM, SOURCE_RECORD_ID),
         CONSTRAINT FK_CollateralAllocationInput_Exposure
             FOREIGN KEY (RUN_ID, EXPOSURE_ID)
             REFERENCES irb_stage.Exposure(RUN_ID, EXPOSURE_ID),
@@ -22,7 +22,7 @@ BEGIN
             FOREIGN KEY (RUN_ID, COLLATERAL_ID)
             REFERENCES irb_stage.CollateralInput(RUN_ID, COLLATERAL_ID),
         CONSTRAINT CK_CollateralAllocationInput_Amount
-            CHECK (ALLOCATED_AMOUNT >= 0)
+            CHECK (ALLOCATED_AMOUNT > 0)
     );
 END;
 GO
