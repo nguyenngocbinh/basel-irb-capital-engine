@@ -37,7 +37,6 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND ISNULL(MODUL, '') <> 'lc_bl'
           AND
           (
               NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
@@ -56,7 +55,6 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND ISNULL(MODUL, '') <> 'lc_bl'
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         HAVING COUNT_BIG(*) > 1
     )
@@ -66,15 +64,16 @@ BEGIN
         LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))) AS CUSTOMER_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))) AS SOURCE_RECORD_ID,
-        TRY_CONVERT(decimal(19,4), OS_AMOUNT) AS OUTSTANDING_BALANCE,
+        CASE WHEN MODUL = 'lc_bl' THEN CONVERT(decimal(19,4), 0)
+             ELSE TRY_CONVERT(decimal(19,4), OS_AMOUNT)
+        END AS OUTSTANDING_BALANCE,
         LTRIM(RTRIM(CONVERT(varchar(100), POOL_ID))) AS POOL_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), POOL_NAME))) AS POOL_NAME,
         CONVERT(varchar(50), RATING) AS RATING_GRADE
     INTO #ExposureSource
     FROM irb_stage.vw_ExposureSource
     WHERE PROCESS_DATE >= @PROCESS_DATE
-      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-      AND ISNULL(MODUL, '') <> 'lc_bl';
+      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
     IF NOT EXISTS
     (
@@ -82,7 +81,6 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND ISNULL(MODUL, '') <> 'lc_bl'
     )
         THROW 52308, 'Exposure source has no rows for the EngineRun PROCESS_DATE.', 1;
 
@@ -128,7 +126,6 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-          AND ISNULL(MODUL, '') <> 'lc_bl'
     )
         THROW 52312, 'Exposure source population count is inconsistent with the PD-based Exposure source view.', 1;
 
