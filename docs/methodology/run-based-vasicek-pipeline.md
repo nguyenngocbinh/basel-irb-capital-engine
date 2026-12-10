@@ -55,6 +55,35 @@ PD floor được tra theo:
 
 Mỗi performing exposure phải có đúng một floor đã được phê duyệt. Không tự seed giá trị floor và không tự gán floor theo tên sản phẩm. Parameter version phải được ghi trong `RunParameterManifest`.
 
+Ví dụ ghi nhận parameter manifest sau khi đã hoàn tất quy trình phê duyệt:
+
+```sql
+DECLARE @RUN_ID bigint = 1;
+
+INSERT INTO irb_control.RunParameterManifest
+(
+    RUN_ID, PARAMETER_TYPE, PARAMETER_VERSION, APPROVAL_STATUS,
+    EFFECTIVE_DATE, PARAMETER_COUNT
+)
+SELECT
+    r.RUN_ID,
+    'PD_FLOOR',
+    r.PARAMETER_VERSION,
+    'APPROVED',
+    r.PROCESS_DATE,
+    COUNT(*)
+FROM irb_control.EngineRun AS r
+INNER JOIN irb_param.PDFloor AS f
+    ON f.PARAMETER_VERSION = r.PARAMETER_VERSION
+   AND f.EFFECTIVE_FROM <= r.PROCESS_DATE
+   AND (f.EFFECTIVE_TO IS NULL OR f.EFFECTIVE_TO >= r.PROCESS_DATE)
+   AND f.APPROVAL_STATUS = 'APPROVED'
+WHERE r.RUN_ID = @RUN_ID
+GROUP BY r.RUN_ID, r.PARAMETER_VERSION, r.PROCESS_DATE;
+```
+
+Không chạy đoạn lệnh này trước khi các floor đã được phê duyệt theo governance của ngân hàng. Manifest chỉ ghi nhận version và trạng thái phê duyệt; nó không thay thế hồ sơ phê duyệt parameter.
+
 ## 6. Phân loại correlation
 
 Calculation dùng `Exposure.EXPOSURE_CLASS`, không suy ra exposure class từ chuỗi `POOL_NAME`:
