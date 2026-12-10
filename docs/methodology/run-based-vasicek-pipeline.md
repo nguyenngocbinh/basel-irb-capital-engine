@@ -10,7 +10,7 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 2. Chạy `irb_stage.usp_LoadExposure @RUN_ID` để tạo Exposure từ chính population của `basel.vw_PortfolioEL_IRB_PD` thông qua `irb_stage.vw_ExposureSource`. PD là master population; Exposure không được tạo bằng cách INNER JOIN làm giảm tập PD.
 3. Cài đặt `irb_stage.vw_CustomerDefaultSource` và chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID`. View chỉ lấy các bản ghi có `CURRENT_GB` và `DEFAULT_FLAG` thuộc miền `{0, 1}`; loader vẫn kiểm tra định danh khách hàng, trùng `PROCESS_DATE + CUSTOMER_ID` và khả năng mapping với Exposure.
 4. Chạy `irb_stage.usp_LoadPDInput @RUN_ID` để nạp PD vào `irb_stage.PDInput`.
-5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader giữ cả LGD account không thuộc PD (dùng `EXPOSURE_ID = ACCOUNT_ID` làm khóa staging tạm) để validation phát hiện extra account, không làm mất dấu dữ liệu nguồn.
+5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader chỉ lấy LGD có `ACCOUNT_ID` thuộc population `PDInput` của cùng run; LGD account ngoài PD được loại khỏi staging theo quy tắc population đã xác nhận. Các account PD không có LGD vẫn được giữ lại trong PD population để validator phát hiện thiếu LGD.
 6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát population PD, Exposure và LGD.
 7. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
 8. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
@@ -38,7 +38,7 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 
 PD là master population. `Exposure` được load từ PD-derived `vw_ExposureSource`, không INNER JOIN với PD lần thứ hai. Adapter hiện yêu cầu quan hệ một-một giữa `ACCOUNT_ID` và `EXPOSURE_ID` trong một run. Nếu một account có nhiều exposure, loader dừng thay vì tự chọn hoặc nhân bản dữ liệu. Khi source grain được xác nhận là một-nhiều, cần thiết kế mapping facility/exposure riêng.
 
-LGD source được kiểm tra trong khoảng `[0, 1.05]` theo contract hiện hành của Portfolio EL. Đây là source-data range, không phải kết luận rằng mọi giá trị LGD trên 1.00 đều là Regulatory LGD hợp lệ.
+LGD source được lọc theo `PDInput.RUN_ID + ACCOUNT_ID` trước khi nạp. Account chỉ xuất hiện trong nguồn LGD nhưng không thuộc PD population không được đưa vào `LGDInput`. Sau khi lọc, loader kiểm tra duplicate account và LGD trong khoảng `[0, 1.05]` theo contract hiện hành của Portfolio EL. Đây là source-data range, không phải kết luận rằng mọi giá trị LGD trên 1.00 đều là Regulatory LGD hợp lệ.
 
 ## 4. Default classification
 
