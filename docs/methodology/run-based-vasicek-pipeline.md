@@ -10,12 +10,13 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 2. Nạp `irb_stage.Exposure`.
 3. Chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để lấy `CURRENT_GB` và `DEFAULT_FLAG` từ `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`.
 4. Chạy `irb_stage.usp_LoadPortfolioELInputs @RUN_ID` để nạp PD/LGD từ hai view Portfolio EL vào `irb_stage.PDInput` và `irb_stage.LGDInput`.
-5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run; ghi nhận `irb_control.RunParameterManifest` với `PARAMETER_TYPE = 'PD_FLOOR'` và trạng thái `APPROVED`.
+5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
 6. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
 7. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
-8. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
-9. Chạy validation của run.
-10. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
+8. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
+9. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
+10. Chạy validation của run.
+11. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
 
 ## 3. Mapping PD/LGD
 
