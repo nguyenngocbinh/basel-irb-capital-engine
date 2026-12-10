@@ -121,7 +121,7 @@ BEGIN
               OR PARAMETER_VERSION <> @PARAMETER_VERSION
               OR NULLIF(LTRIM(RTRIM(ACCOUNT_ID)), '') IS NULL
               OR NULLIF(LTRIM(RTRIM(PRODUCT_TYPE)), '') IS NULL
-              OR NULLIF(LTRIM(RTRIM(ERA_CONTRACT_TYPE)), '') IS NULL
+              OR NULLIF(LTRIM(RTRIM(PRODUCT_CODE)), '') IS NULL
               OR NOMINAL_AMOUNT < 0
               OR CCF < 0 OR CCF > 1
               OR CREDIT_EQUIVALENT_AMOUNT < 0
@@ -181,13 +181,15 @@ BEGIN
             LEFT JOIN irb_param.CCFMapping AS c
                 ON c.PARAMETER_VERSION = @PARAMETER_VERSION
                AND c.PRODUCT_TYPE = o.PRODUCT_TYPE
-               AND c.ERA_CONTRACT_TYPE = o.ERA_CONTRACT_TYPE
+               AND c.PRODUCT_CODE = o.PRODUCT_CODE
                AND c.APPROVAL_STATUS = 'APPROVED'
             WHERE o.RUN_ID = @RUN_ID
               AND
               (
                   c.PRODUCT_TYPE IS NULL
                   OR o.CCF <> c.CCF
+                  OR o.CREDIT_EQUIVALENT_AMOUNT <>
+                        CONVERT(decimal(19,4), ROUND(o.NOMINAL_AMOUNT * c.CCF, 4))
               )
         )
             THROW 52722, 'OffBalanceInput CCF does not match exactly one approved CCF mapping.', 1;
@@ -209,13 +211,22 @@ BEGIN
         OFF_BALANCE_CONTRACT_COUNT
     )
     SELECT
-        LTRIM(RTRIM(ACCOUNT_ID)),
-        TRY_CONVERT(decimal(28,4), SUM(NOMINAL_AMOUNT)),
-        TRY_CONVERT(decimal(28,4), SUM(CREDIT_EQUIVALENT_AMOUNT)),
+        LTRIM(RTRIM(o.ACCOUNT_ID)),
+        TRY_CONVERT(decimal(28,4), SUM(o.NOMINAL_AMOUNT)),
+        TRY_CONVERT
+        (
+            decimal(28,4),
+            SUM(CONVERT(decimal(19,4), ROUND(o.NOMINAL_AMOUNT * c.CCF, 4)))
+        ),
         COUNT_BIG(*)
-    FROM irb_stage.OffBalanceInput
-    WHERE RUN_ID = @RUN_ID
-    GROUP BY LTRIM(RTRIM(ACCOUNT_ID));
+    FROM irb_stage.OffBalanceInput AS o
+    INNER JOIN irb_param.CCFMapping AS c
+        ON c.PARAMETER_VERSION = @PARAMETER_VERSION
+       AND c.PRODUCT_TYPE = o.PRODUCT_TYPE
+       AND c.PRODUCT_CODE = o.PRODUCT_CODE
+       AND c.APPROVAL_STATUS = 'APPROVED'
+    WHERE o.RUN_ID = @RUN_ID
+    GROUP BY LTRIM(RTRIM(o.ACCOUNT_ID));
 
     IF EXISTS
     (
