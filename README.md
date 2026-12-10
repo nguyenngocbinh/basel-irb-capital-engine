@@ -1,72 +1,76 @@
 # Basel IRB Capital Engine
 
-An independent SQL Server-based engine for credit-risk regulatory capital calculations under the Basel IRB framework and applicable State Bank of Vietnam regulations.
+Bộ máy tính toán vốn tín dụng theo phương pháp IRB của Basel, được xây dựng độc lập trên Microsoft SQL Server và định hướng tuân thủ các quy định có liên quan của Ngân hàng Nhà nước Việt Nam.
 
-> **Status:** Methodology and architecture foundation. This repository is not yet a regulatory production calculator. Parameter definitions, exposure classification, eligibility, floors, default treatment, and formulas must be approved and validated before production use.
+> **Trạng thái:** Hiện repo đang ở giai đoạn xây dựng nền tảng phương pháp luận và kiến trúc. Đây chưa phải là bộ máy tính toán vốn đã sẵn sàng cho production hoặc được cơ quan quản lý phê duyệt. Các định nghĩa parameter, phân loại exposure, điều kiện áp dụng, floor, xử lý default và công thức phải được phê duyệt, kiểm chứng trước khi sử dụng chính thức.
 
-## Scope
+## Phạm vi
 
-The engine is designed to separate regulatory IRB calculations from IFRS 9 expected credit loss (ECL) calculations.
+Engine được thiết kế để tách biệt phép tính regulatory IRB khỏi phép tính expected credit loss (ECL) theo IFRS 9.
 
-Planned capabilities:
+Các năng lực dự kiến:
 
-- Exposure classification and IRB approach eligibility.
-- Probability of default (PD) estimation, calibration, floors, and validation.
-- Loss given default (LGD), including long-run and downturn estimates.
-- Exposure at default (EAD) and credit conversion factors (CCF).
-- Retail and corporate regulatory calculation paths.
-- Expected loss (EL), capital requirement (K), and risk-weighted assets (RWA).
-- Data quality controls, parameter governance, reproducible runs, and audit lineage.
+- Phân loại exposure và xác định điều kiện áp dụng IRB Approach.
+- Ước lượng, calibration, áp dụng floor và validation đối với Probability of Default (PD).
+- Xác định Loss Given Default (LGD), bao gồm long-run estimate và downturn estimate.
+- Xác định Exposure at Default (EAD) và Credit Conversion Factor (CCF).
+- Tách biệt luồng tính toán regulatory cho Retail và Corporate.
+- Tính Expected Loss (EL), capital requirement (K) và Risk-Weighted Assets (RWA).
+- Kiểm soát chất lượng dữ liệu, quản trị parameter, khả năng tái lập calculation run và audit lineage.
 
-## Methodology principles
+## Nguyên tắc phương pháp luận
 
-1. Regulatory calculations must follow the applicable regulation and approved internal methodology.
-2. Retail and corporate exposure classes must use separate calculation paths where required.
-3. IFRS 9 PD/LGD/EAD outputs are not automatically regulatory IRB parameters. Reuse requires documented evidence of compatibility and regulatory requirements.
-4. Parameter floors, margins of conservatism (MoC), downturn adjustments, maturity treatment, default treatment, and eligibility rules must be explicit and versioned.
-5. No calculation should silently substitute a missing regulatory input with a proxy.
-6. Every run should preserve process date, methodology version, input snapshot identifiers, parameter version, validation results, and calculation status.
+1. Phép tính regulatory phải tuân thủ văn bản quy định hiện hành và methodology nội bộ đã được phê duyệt.
+2. Retail và Corporate phải có calculation path riêng khi quy định yêu cầu.
+3. PD/LGD/EAD từ IFRS 9 không mặc nhiên là regulatory IRB parameter. Việc tái sử dụng phải có bằng chứng về tính tương thích và đáp ứng yêu cầu regulatory.
+4. Parameter floor, Margin of Conservatism (MoC), downturn adjustment, maturity treatment, default treatment và eligibility rule phải được xác định tường minh và quản lý version.
+5. Không được tự động thay thế input regulatory bị thiếu bằng proxy mà không có phê duyệt.
+6. Mỗi run phải lưu process date, methodology version, input snapshot identifier, parameter version, kết quả validation và calculation status.
 
-## Repository layout
+## Cấu trúc repository
 
 ```text
 docs/
-  methodology/       Methodology decisions and calculation specifications
-  regulatory/        Regulatory mapping and interpretation register
-  data-dictionary/   Input/output contracts and definitions
+  methodology/       Quyết định phương pháp luận và đặc tả tính toán
+  regulatory/        Mapping quy định và sổ theo dõi diễn giải
+  data-dictionary/   Data contract cho dữ liệu đầu vào/đầu ra
 database/
-  reference/         Regulatory classifications and controlled reference data
-  staging/           Input landing and normalization
-  parameters/        PD, LGD, EAD and related parameter objects
-  calculations/      Retail, corporate, EL and capital calculations
-  controls/          Data quality and reconciliation procedures
-tests/
-  sql/               SQL Server methodology and regression tests
-config/              Environment-independent configuration examples
+  reference/         Dữ liệu tham chiếu regulatory và phân loại exposure
+  staging/           Tiếp nhận và chuẩn hóa dữ liệu đầu vào
+  parameters/        Các object PD, LGD, EAD và parameter liên quan
+  calculations/      Phép tính Retail, Corporate, EL và capital
+  controls/          Quy trình kiểm soát chất lượng và đối soát
+config/              Cấu hình mẫu độc lập với môi trường
 ```
 
-## Initial implementation boundaries
+## Kiến trúc dữ liệu
 
-The initial foundation intentionally does not implement production formulas for K, RWA, EAD, or defaulted exposures. Those calculations depend on methodology decisions and verified regulatory mappings.
+- Danh mục schema, view và dữ liệu đầu vào: [Schema, view và dữ liệu đầu vào](docs/data-dictionary/schema-view-inputs.md).
+- Các schema của Engine: `irb_ref`, `irb_stage`, `irb_param`, `irb_calc`, `irb_control`.
+- Luồng tích hợp Portfolio EL hiện tham chiếu đến các database nguồn bên ngoài. Các object nguồn được mô tả riêng với object do repo quản lý; xem tài liệu danh mục để biết data lineage và các metadata cần xác minh.
 
-## Development workflow
+## Giới hạn triển khai giai đoạn đầu
 
-- Work on feature branches.
-- Open pull requests for review.
-- Do not commit directly to `main`.
-- Keep comments in code focused on explaining non-obvious logic, not narrating changes.
-- Use Segoe UI as the default font in documents and presentation assets.
+Nền tảng ban đầu chưa triển khai các công thức production cho K, RWA, EAD hoặc defaulted exposure. Các phép tính này phụ thuộc vào quyết định phương pháp luận và mapping regulatory đã được xác minh.
 
-## Technology
+## Quy trình phát triển
+
+- Làm việc trên feature branch.
+- Tạo pull request để review.
+- Không commit trực tiếp vào `main`.
+- Comment trong code chỉ tập trung giải thích logic không hiển nhiên, không dùng để tường thuật nội dung cập nhật.
+- Sử dụng Segoe UI làm font mặc định trong tài liệu và presentation.
+
+## Công nghệ
 
 - Database: Microsoft SQL Server / T-SQL.
-- Documentation: Markdown.
-- Tests: SQL-based checks, with CI validation to be added as the SQL implementation matures.
+- Tài liệu: Markdown.
+- Kiểm thử: SQL-based test; CI validation sẽ được mở rộng khi phần SQL implementation hoàn thiện.
 
-## Regulatory baseline
+## Cơ sở pháp lý
 
-The initial regulatory mapping is intended to cover Circular 14/2025/TT-NHNN and its applicable amendments or replacement instruments. The exact article-level mapping and interpretation must be reviewed against the official, effective legal text before any regulatory result is labelled compliant.
+Mapping regulatory ban đầu hướng đến Thông tư 14/2025/TT-NHNN và các văn bản sửa đổi, bổ sung hoặc thay thế có liên quan. Trước khi kết luận một kết quả tính toán tuân thủ quy định, phải rà soát mapping đến từng điều khoản trên văn bản pháp lý chính thức đang có hiệu lực.
 
-## Disclaimer
+## Tuyên bố giới hạn
 
-This repository is an engineering implementation project. It does not itself establish regulatory approval, model validation, or permission to use the IRB approach.
+Repo này là dự án triển khai kỹ thuật. Bản thân repo không xác lập sự chấp thuận của cơ quan quản lý, model validation hoặc quyền được áp dụng IRB Approach.

@@ -1,11 +1,11 @@
-# Database implementation
+# Triển khai Database
 
-SQL objects will be separated by responsibility:
+Các SQL object được tổ chức theo chức năng:
 
-- `reference/`: controlled regulatory reference data and exposure classifications.
-- `staging/`: source landing and normalization.
-- `parameters/`: parameter snapshots and assignment.
-- `calculations/`: calculation modules by exposure class and parameter.
-- `controls/`: validation, reconciliation, and run controls.
+- `reference/`: dữ liệu tham chiếu regulatory được kiểm soát và phân loại exposure.
+- `staging/`: tiếp nhận dữ liệu nguồn và chuẩn hóa.
+- `parameters/`: lưu parameter snapshot và thực hiện assignment.
+- `calculations/`: các module tính toán theo exposure class và parameter.
+- `controls/`: validation, reconciliation và kiểm soát run.
 
-Use schema-qualified object names, explicit data types and precision, deterministic run identifiers, and idempotent load patterns. Do not put external summary views inside calculation procedures unless the view is an intentional part of the procedure's contract.
+Sử dụng tên object đầy đủ schema, khai báo rõ data type và precision, định danh run có tính xác định và cơ chế load có thể chạy lặp an toàn (idempotent). Không đưa các summary view bên ngoài vào calculation procedure, trừ khi view đó là một phần được xác định rõ trong contract của procedure.

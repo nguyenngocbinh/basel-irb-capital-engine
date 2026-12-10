@@ -2,7 +2,7 @@
 
 ## 1. Phạm vi
 
-Tài liệu này mô tả phương pháp tính toán tạm thời đối với nhóm Corporate trong module Vasicek Risk Analytics.
+Tài liệu mô tả phương pháp tính toán tạm thời cho nhóm Corporate trong module Vasicek Risk Analytics.
 
 Các `POOL_NAME` thuộc nhóm Corporate:
 
@@ -10,9 +10,9 @@ Các `POOL_NAME` thuộc nhóm Corporate:
 - `CORP_MEDIUM_LOAN`
 - `CORP_SMALL_LOAN`
 
-Các pool trên được phân loại là `CORPORATE`, không được gộp vào `OTHER_RETAIL`. Retail và Corporate sử dụng các hàm tính Asset Correlation riêng biệt.
+Các pool trên được phân loại là `CORPORATE`, không được gộp vào `OTHER_RETAIL`. Retail và Corporate sử dụng các hàm Asset Correlation riêng biệt.
 
-Đây là đặc tả tính toán tạm thời, không đồng nghĩa với việc các pool đã đáp ứng điều kiện áp dụng một IRB Approach cụ thể hoặc phương pháp đã được phê duyệt để sử dụng trong tính toán vốn chính thức.
+Đây là đặc tả tính toán tạm thời, không đồng nghĩa các pool đã đáp ứng điều kiện áp dụng một IRB Approach cụ thể hoặc phương pháp đã được phê duyệt để sử dụng trong tính toán vốn chính thức.
 
 ## 2. Corporate Asset Correlation
 
@@ -43,7 +43,7 @@ Mapping này phục vụ phân luồng trong calculation engine, không thay th�
 
 ## 4. PD Floor
 
-Corporate PD Floor phải được định nghĩa thành parameter riêng, có cơ sở methodology và được quản lý phiên bản. Không mặc định sử dụng PD Floor của Retail cho Corporate.
+Corporate PD Floor phải được định nghĩa thành parameter riêng, có cơ sở methodology và được quản lý version. Không mặc định sử dụng PD Floor của Retail cho Corporate.
 
 Cho đến khi Corporate PD Floor được xác nhận trong methodology đã phê duyệt, giá trị cấu hình phải được ghi nhận là provisional. PD Floor được áp dụng trước khi tính Asset Correlation và Conditional PD.
 
@@ -51,7 +51,7 @@ Các account đã default (`PD = 1`) được xử lý theo nhánh riêng và kh
 
 ## 5. Vasicek Conditional PD và Capital
 
-Đối với Corporate account chưa default, tính Conditional PD tại confidence level 99.9%:
+Đối với Corporate account chưa default, tính Conditional PD tại confidence level 99,9%:
 
 \[
 PD_{99.9}=\Phi\left(
@@ -79,12 +79,12 @@ Thực hiện tính riêng theo từng LGD measure được quy định trong in
 
 Đặc tả này chỉ bao gồm thành phần Vasicek Unexpected Loss. Công thức hiện tại chưa bao gồm đầy đủ regulatory risk-weight function, maturity adjustment, scaling factor, exposure amount và RWA.
 
-## 6. Implementation và Data Validation
+## 6. Triển khai và Data Validation
 
-1. Kiểm tra mỗi giá trị nguồn `POOL_NAME` thuộc danh sách pool đã được khai báo và hỗ trợ.
+1. Kiểm tra mỗi giá trị nguồn `POOL_NAME` thuộc danh sách pool đã khai báo và được hỗ trợ.
 2. Kiểm tra PD và LGD không được NULL và nằm trong miền giá trị hợp lệ.
 3. Chỉ áp dụng PD Floor cho non-defaulted account; giữ nguyên `PD = 1` đối với defaulted account.
-4. Điều hướng Corporate pool sang Corporate Asset Correlation function; Retail pool sử dụng Retail function tương ứng.
+4. Điều hướng Corporate pool sang Corporate Asset Correlation function; Retail pool sử dụng function tương ứng của Retail.
 5. Xử lý defaulted exposure trong calculation branch riêng.
 6. Ghi nhận methodology version và PD Floor được cấu hình cho từng run.
 7. Chưa áp dụng SME size adjustment cho đến khi SME qualification rule và dữ liệu turnover được xác nhận, kiểm chứng.

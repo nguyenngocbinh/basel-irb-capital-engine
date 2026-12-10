@@ -1,30 +1,30 @@
-# Off-balance exposure and CCF input contract
+# Data Contract cho Off-balance Exposure và CCF
 
-## Source mapping
+## Mapping dữ liệu nguồn
 
-The initial mapping is loaded into `irb_param.CCFMapping` under parameter version `INITIAL`. All supplied rows are marked `PENDING_VALIDATION`; they must not be used for a regulatory capital run until the mapping has been reviewed and approved against the applicable NHNN/Basel requirements and internal policy.
+Mapping ban đầu được nạp vào `irb_param.CCFMapping` với parameter version `INITIAL`. Tất cả các dòng được gán trạng thái `PENDING_VALIDATION`; không được sử dụng cho regulatory capital run cho đến khi mapping được rà soát và phê duyệt theo quy định NHNN/Basel có liên quan và chính sách nội bộ.
 
-The mapping key is `PARAMETER_VERSION + ERA_CONTRACT_TYPE`. `PRODUCT_TYPE` is retained as a consistency attribute and must match the source contract classification.
+Mapping key là `PARAMETER_VERSION + ERA_CONTRACT_TYPE`. `PRODUCT_TYPE` được lưu như thuộc tính kiểm tra tính nhất quán và phải khớp với phân loại contract từ source system.
 
-## Staging grain
+## Grain của Staging
 
-`irb_stage.OffBalanceInput` is stored at source-record level, not only account level. One account can have multiple off-balance commitments, guarantees, or letters of credit. The primary key is therefore `RUN_ID + SOURCE_RECORD_ID`.
+`irb_stage.OffBalanceInput` được lưu ở grain source record, không chỉ ở grain account. Một account có thể có nhiều cam kết ngoại bảng, bảo lãnh hoặc thư tín dụng. Vì vậy, primary key là `RUN_ID + SOURCE_RECORD_ID`.
 
-## Calculation
+## Công thức tính
 
-For each eligible off-balance record:
+Với từng off-balance record đủ điều kiện:
 
 ```text
 CREDIT_EQUIVALENT_AMOUNT = NOMINAL_AMOUNT * CCF
 ```
 
-The applied `CCF` and `PARAMETER_VERSION` are persisted in staging so a run can be reproduced. Account-level EAD aggregation should combine eligible on-balance exposure and credit-equivalent off-balance amounts only after source reconciliation and product eligibility checks.
+Giá trị `CCF` được áp dụng và `PARAMETER_VERSION` phải được lưu trong staging để có thể tái lập run. Việc tổng hợp EAD ở cấp account chỉ nên kết hợp exposure on-balance đủ điều kiện với credit-equivalent off-balance amount sau khi hoàn tất source reconciliation và kiểm tra product eligibility.
 
-## Required controls
+## Kiểm soát bắt buộc
 
-- Reject unmapped `ERA_CONTRACT_TYPE` values.
-- Reject mismatches between `PRODUCT_TYPE` and the configured mapping.
-- Reject missing or duplicate source-record identifiers within a run.
-- Validate nominal amounts and CCF values are non-negative and within the range [0, 1].
-- Keep the supplied mapping in `PENDING_VALIDATION` until the regulatory basis, source-system meaning, and effective date are confirmed.
-- Do not assume that the supplied CCF mapping is automatically valid for both FIRB and AIRB.
+- Từ chối giá trị `ERA_CONTRACT_TYPE` chưa được mapping.
+- Từ chối trường hợp `PRODUCT_TYPE` không khớp với mapping đã cấu hình.
+- Từ chối source-record identifier bị thiếu hoặc trùng trong cùng một run.
+- Kiểm tra nominal amount và CCF không âm, đồng thời nằm trong khoảng [0, 1].
+- Giữ mapping được cung cấp ở trạng thái `PENDING_VALIDATION` cho đến khi xác nhận cơ sở regulatory, ý nghĩa tại source system và effective date.
+- Không mặc định mapping CCF được cung cấp tự động hợp lệ cho cả FIRB và AIRB.

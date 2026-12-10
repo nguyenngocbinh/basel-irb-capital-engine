@@ -1,15 +1,15 @@
 # Methodology
 
-This directory contains approved methodology specifications. A methodology decision must record its regulatory basis, formula, input grain, treatment of missing data, validation evidence, owner, effective date, and version.
+Thư mục này lưu các đặc tả methodology đã được phê duyệt. Mỗi quyết định methodology phải ghi nhận cơ sở regulatory, công thức, input grain, cách xử lý dữ liệu thiếu, bằng chứng validation, đơn vị chịu trách nhiệm, effective date và version.
 
-## Decision status
+## Trạng thái quyết định
 
-Use these statuses consistently:
+Sử dụng thống nhất các trạng thái sau:
 
-- `PROPOSED`: under discussion; not an implementation instruction.
-- `CONFIRMED_INTERNAL`: agreed internal design, subject to regulatory validation.
-- `REGULATORY_VERIFIED`: mapped to effective official legal text and reviewed.
-- `APPROVED`: formally approved for the intended use.
-- `DEFERRED`: intentionally outside the current implementation phase.
+- `PROPOSED`: đang thảo luận; chưa phải chỉ thị triển khai.
+- `CONFIRMED_INTERNAL`: thiết kế nội bộ đã thống nhất, vẫn cần regulatory validation.
+- `REGULATORY_VERIFIED`: đã mapping với văn bản pháp lý chính thức đang có hiệu lực và được rà soát.
+- `APPROVED`: đã được phê duyệt chính thức cho mục đích sử dụng xác định.
+- `DEFERRED`: chủ động đưa ra ngoài phạm vi của giai đoạn triển khai hiện tại.
 
-Do not treat a proposed assumption as approved methodology.
+Không được xem một giả định ở trạng thái đề xuất là methodology đã được phê duyệt.

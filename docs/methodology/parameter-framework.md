@@ -1,30 +1,30 @@
-# IRB parameter framework
+# Khung Parameter IRB
 
 ## PD
 
-Separate the regulatory PD assignment and calibration design by exposure class. Corporate PD is to be mapped to the applicable obligor grade structure; Retail PD must follow the applicable pool-based requirements. The actual source grain and assignment rules remain to be verified.
+Tách biệt thiết kế PD assignment và calibration theo từng exposure class. Corporate PD được mapping theo cấu trúc obligor grade phù hợp; Retail PD phải tuân thủ yêu cầu assignment theo pool. Source grain và quy tắc assignment thực tế vẫn cần được xác minh.
 
-The existing internal PD BASE IFRS 9 parameter has been described as TTC / long-run calibrated. This is useful source evidence but does not, by itself, establish IRB compliance. The engine must separately evidence the required historical default observations, representativeness, calibration, MoC, validation, and applicable minimum PD.
+PD BASE IFRS 9 nội bộ hiện được mô tả là đã calibration theo TTC / long-run. Đây là bằng chứng hữu ích về nguồn dữ liệu, nhưng tự thân không chứng minh đáp ứng yêu cầu IRB. Engine phải có bằng chứng riêng về historical default observation, tính đại diện, calibration, MoC, validation và mức PD tối thiểu áp dụng.
 
 ## LGD
 
-The current source field semantics supplied for design are:
+Ý nghĩa của các source field được cung cấp cho thiết kế hiện tại:
 
-- `LGD_BE`: long-run average LGD (source field name retained).
-- `LGD_DT`: downturn LGD calibrated using downturn-period loss data (source field name retained).
+- `LGD_BE`: long-run average LGD (giữ nguyên tên field nguồn).
+- `LGD_DT`: downturn LGD được calibration bằng dữ liệu tổn thất trong giai đoạn downturn (giữ nguyên tên field nguồn).
 
-Canonical engine names should distinguish economic meaning from legacy source naming, for example `LGD_LONG_RUN` and `LGD_DOWNTURN`. Regulatory LGD is a derived parameter after applicable regulatory floors, collateral recognition, adjustments, and other requirements. Do not assume these source fields already satisfy every regulatory requirement.
+Tên chuẩn trong Engine nên thể hiện ý nghĩa kinh tế thay vì phụ thuộc tên legacy ở source, ví dụ `LGD_LONG_RUN` và `LGD_DOWNTURN`. Regulatory LGD là parameter được xác định sau khi áp dụng regulatory floor, collateral recognition, adjustment và các yêu cầu liên quan. Không mặc định các source field này đã đáp ứng toàn bộ yêu cầu regulatory.
 
-Account-level collateral data is not currently confirmed. Any collateral-dependent treatment, particularly for home mortgage exposures, must remain unresolved until eligibility and data evidence are established.
+Hiện chưa xác nhận có collateral data ở cấp account. Mọi cách xử lý phụ thuộc collateral, đặc biệt với home mortgage exposure, phải để trạng thái chưa kết luận cho đến khi xác lập được eligibility và bằng chứng dữ liệu.
 
 ## EAD
 
-EAD is deferred to a later implementation phase. No EAD or RWA amount should be inferred from PD and LGD alone.
+EAD được chuyển sang giai đoạn triển khai sau. Không được suy ra EAD hoặc RWA amount chỉ từ PD và LGD.
 
-## Defaulted exposures
+## Defaulted Exposure
 
-Defaulted exposures require a separate treatment and a distinct determination of the applicable defaulted-exposure parameters. Do not derive ELBE by simply relabelling a performing-exposure LGD or reusing an IFRS 9 in-default curve without validation.
+Defaulted exposure cần cách xử lý riêng và phải xác định riêng các parameter áp dụng cho exposure đã default. Không được tạo ELBE bằng cách đổi tên LGD của performing exposure hoặc tái sử dụng in-default curve của IFRS 9 khi chưa validation.
 
 ## Capital
 
-The engine may later expose a capital rate (K) as a parameter-level output, but it must be distinguished from capital amount and RWA. Do not label an analytical calculation as regulatory capital until all applicable inputs, eligibility, formulas, and controls have been approved.
+Trong tương lai, Engine có thể cung cấp capital rate (K) ở cấp parameter, nhưng phải phân biệt rõ với capital amount và RWA. Không được gọi một phép tính phân tích là regulatory capital cho đến khi toàn bộ input, eligibility, công thức và control liên quan đã được phê duyệt.
