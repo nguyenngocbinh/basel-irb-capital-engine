@@ -107,6 +107,9 @@ BEGIN
           (
               PROCESS_DATE <> @PROCESS_DATE
               OR PARAMETER_VERSION <> @PARAMETER_VERSION
+              OR NULLIF(LTRIM(RTRIM(ACCOUNT_ID)), '') IS NULL
+              OR NULLIF(LTRIM(RTRIM(PRODUCT_TYPE)), '') IS NULL
+              OR NULLIF(LTRIM(RTRIM(ERA_CONTRACT_TYPE)), '') IS NULL
               OR NOMINAL_AMOUNT < 0
               OR CCF < 0 OR CCF > 1
               OR CREDIT_EQUIVALENT_AMOUNT < 0
@@ -124,7 +127,7 @@ BEGIN
         FROM irb_stage.OffBalanceInput AS o
         LEFT JOIN irb_stage.Exposure AS e
             ON e.RUN_ID = o.RUN_ID
-           AND e.ACCOUNT_ID = o.ACCOUNT_ID
+           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = LTRIM(RTRIM(o.ACCOUNT_ID))
         WHERE o.RUN_ID = @RUN_ID
           AND
           (
@@ -191,13 +194,13 @@ BEGIN
         OFF_BALANCE_CONTRACT_COUNT
     )
     SELECT
-        ACCOUNT_ID,
+        LTRIM(RTRIM(ACCOUNT_ID)),
         TRY_CONVERT(decimal(28,4), SUM(NOMINAL_AMOUNT)),
         TRY_CONVERT(decimal(28,4), SUM(CREDIT_EQUIVALENT_AMOUNT)),
         COUNT_BIG(*)
     FROM irb_stage.OffBalanceInput
     WHERE RUN_ID = @RUN_ID
-    GROUP BY ACCOUNT_ID;
+    GROUP BY LTRIM(RTRIM(ACCOUNT_ID));
 
     IF EXISTS
     (
@@ -251,7 +254,7 @@ BEGIN
         COALESCE(o.OFF_BALANCE_CONTRACT_COUNT, CONVERT(bigint, 0))
     FROM irb_stage.Exposure AS e
     LEFT JOIN #OffBalanceAggregate AS o
-        ON o.ACCOUNT_ID = e.ACCOUNT_ID
+        ON o.ACCOUNT_ID = LTRIM(RTRIM(e.ACCOUNT_ID))
     WHERE e.RUN_ID = @RUN_ID;
 
     IF EXISTS
