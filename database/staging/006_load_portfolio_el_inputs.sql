@@ -46,7 +46,12 @@ BEGIN
         SELECT 1
         FROM irb_stage.Exposure
         WHERE RUN_ID = @RUN_ID
-          AND PROCESS_DATE <> @PROCESS_DATE
+          AND
+          (
+              PROCESS_DATE <> @PROCESS_DATE
+              OR NULLIF(LTRIM(RTRIM(ACCOUNT_ID)), '') IS NULL
+              OR NULLIF(LTRIM(RTRIM(CUSTOMER_ID)), '') IS NULL
+          )
     )
         THROW 52406, 'Staged Exposure PROCESS_DATE does not match EngineRun.', 1;
 
@@ -68,7 +73,7 @@ BEGIN
           AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND
           (
-              ACCOUNT_ID IS NULL
+              NULLIF(LTRIM(RTRIM(CONVERT(varchar(max), ACCOUNT_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
               OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
               OR LEN(CONVERT(varchar(max), RATING)) > 50
@@ -154,7 +159,9 @@ BEGIN
         SELECT 1
         FROM #PDSource
         WHERE CUSTOMER_ID IS NULL
+           OR NULLIF(LTRIM(RTRIM(CUSTOMER_ID)), '') IS NULL
            OR POOL_NAME IS NULL
+           OR NULLIF(LTRIM(RTRIM(POOL_NAME)), '') IS NULL
            OR PD_TTC IS NULL
            OR PD_TTC < 0
            OR PD_TTC > 1
