@@ -56,7 +56,7 @@ BEGIN
               OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
           )
     )
-        THROW 52205, 'Customer default source contains missing identifiers or flags outside the 0/1 domain.', 1;
+        THROW 52205, 'Customer default source contains missing or invalid customer identifiers.', 1;
 
     IF EXISTS
     (
