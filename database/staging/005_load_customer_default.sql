@@ -49,10 +49,10 @@ BEGIN
           (
               CUSTOMER_ID IS NULL
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
-              OR TRY_CONVERT(tinyint, CURRENT_GB) IS NULL
-              OR TRY_CONVERT(tinyint, CURRENT_GB) NOT IN (0, 1)
-              OR TRY_CONVERT(tinyint, DEFAULT_FLAG) IS NULL
-              OR TRY_CONVERT(tinyint, DEFAULT_FLAG) NOT IN (0, 1)
+              OR TRY_CONVERT(decimal(10,4), CURRENT_GB) IS NULL
+              OR TRY_CONVERT(decimal(10,4), CURRENT_GB) NOT IN (0, 1)
+              OR TRY_CONVERT(decimal(10,4), DEFAULT_FLAG) IS NULL
+              OR TRY_CONVERT(decimal(10,4), DEFAULT_FLAG) NOT IN (0, 1)
           )
     )
         THROW 52205, 'Customer default source contains missing identifiers or flags outside the 0/1 domain.', 1;
@@ -75,8 +75,8 @@ BEGIN
     )
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))),
-        CONVERT(bit, TRY_CONVERT(tinyint, CURRENT_GB)),
-        CONVERT(bit, TRY_CONVERT(tinyint, DEFAULT_FLAG))
+        CONVERT(bit, TRY_CONVERT(decimal(10,4), CURRENT_GB)),
+        CONVERT(bit, TRY_CONVERT(decimal(10,4), DEFAULT_FLAG))
     FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
     WHERE PROCESS_DATE = @PROCESS_DATE;
 
@@ -171,7 +171,7 @@ BEGIN
                 SOURCE_OBJECT = @SOURCE_OBJECT,
                 SOURCE_SYSTEM = 'DEFAULT',
                 ROW_COUNT = @SOURCE_ROW_COUNT,
-                DISTINCT_EXPOSURE_COUNT = @CUSTOMER_COUNT,
+                DISTINCT_EXPOSURE_COUNT = @EXPOSURE_COUNT,
                 CONTENT_HASH = NULL,
                 CAPTURED_AT = SYSUTCDATETIME()
             WHERE RUN_ID = @RUN_ID
@@ -198,7 +198,7 @@ BEGIN
                 'DEFAULT',
                 NULL,
                 @SOURCE_ROW_COUNT,
-                @CUSTOMER_COUNT,
+                @EXPOSURE_COUNT,
                 NULL
             );
         END;
