@@ -65,12 +65,14 @@ Chạy các script sau theo thứ tự:
 | 5 | `database/staging/004_customer_default_input.sql` | Tạo customer default staging |
 | 6 | `database/parameters/004_ccf_mapping.sql` | Tạo CCF mapping và seed mapping trạng thái pending |
 | 7 | `database/parameters/005_pd_floor.sql` | Tạo PD floor parameter table |
-| 8 | `database/controls/005_run_manifest_and_result.sql` | Tạo input/parameter manifest và Vasicek result table |
-| 9 | `database/controls/007_ead_result.sql` | Tạo EAD result table |
-| 10 | `database/staging/005_load_customer_default.sql` | Tạo customer default loader |
-| 11 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo Portfolio EL PD/LGD loader |
-| 12 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
-| 13 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
+| 8 | `database/parameters/006_seed_pd_floor.sql` | Seed PD floor ở trạng thái `PENDING_VALIDATION`; phải cấu hình ngày hiệu lực đã được phê duyệt |
+| 9 | `database/controls/005_run_manifest_and_result.sql` | Tạo input/parameter manifest và Vasicek result table |
+| 10 | `database/controls/006_register_run_parameter_manifests.sql` | Tạo procedure đăng ký parameter manifest theo RUN_ID |
+| 11 | `database/controls/007_ead_result.sql` | Tạo EAD result table |
+| 12 | `database/staging/005_load_customer_default.sql` | Tạo customer default loader |
+| 13 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo Portfolio EL PD/LGD loader |
+| 14 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
+| 15 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
 
 Các script có thể chứa `GO`; cần chạy bằng client hiểu batch separator này (ví dụ SSMS hoặc sqlcmd).
 
@@ -121,77 +123,29 @@ Nạp `irb_param.PDFloor` cho đúng parameter version, exposure class, pool và
 
 Không có PD floor mặc định được tự động seed. Mọi dòng phải có nguồn tham chiếu và trạng thái phê duyệt theo quy trình governance nội bộ. Performing exposure không có đúng một floor hợp lệ sẽ làm calculation dừng.
 
-Sau khi phê duyệt, tạo manifest theo run:
+Sau khi các parameter cần thiết đã được phê duyệt, tạo manifest thống nhất cho run bằng procedure dùng chung:
 
-    DECLARE @RUN_ID bigint = 1;
-    DECLARE
-        @PROCESS_DATE date,
-        @PARAMETER_VERSION varchar(30);
+    EXEC irb_control.usp_RegisterRunParameterManifests
+        @RUN_ID = 1;
 
-    SELECT
-        @PROCESS_DATE = PROCESS_DATE,
-        @PARAMETER_VERSION = PARAMETER_VERSION
-    FROM irb_control.EngineRun
-    WHERE RUN_ID = @RUN_ID;
+Procedure tự lấy `PROCESS_DATE` và `PARAMETER_VERSION` từ `irb_control.EngineRun`, sau đó:
 
-    INSERT INTO irb_control.RunParameterManifest
-    (
-        RUN_ID, PARAMETER_TYPE, PARAMETER_VERSION, APPROVAL_STATUS,
-        EFFECTIVE_DATE, PARAMETER_COUNT
-    )
-    SELECT
-        @RUN_ID,
-        'PD_FLOOR',
-        @PARAMETER_VERSION,
-        'APPROVED',
-        @PROCESS_DATE,
-        COUNT(*)
-    FROM irb_param.PDFloor
-    WHERE PARAMETER_VERSION = @PARAMETER_VERSION
-      AND EFFECTIVE_FROM <= @PROCESS_DATE
-      AND (EFFECTIVE_TO IS NULL OR EFFECTIVE_TO >= @PROCESS_DATE)
-      AND APPROVAL_STATUS = 'APPROVED'
-    HAVING COUNT(*) > 0;
+- Đăng ký `PD_FLOOR` từ các dòng đã `APPROVED` và có hiệu lực tại `PROCESS_DATE`.
+- Đăng ký `CCF_MAPPING` khi run có off-balance records; nếu population bằng 0 thì không tạo CCF manifest.
+- Kiểm tra `OFF_BALANCE_INPUT` manifest và đối soát số dòng, số account với snapshot.
+- Kiểm tra off-balance records khớp CCF mapping đã phê duyệt.
+- Ghi `EFFECTIVE_DATE = EngineRun.PROCESS_DATE`; đây là ngày tham chiếu của run, không phải `EFFECTIVE_FROM` của từng parameter.
+- Nếu manifest đã tồn tại và khớp chính xác, procedure không ghi thêm. Nếu khác version, approval status, effective date hoặc parameter count, procedure dừng và không ghi đè.
 
-Manifest phải được tạo sau khi parameter đã được phê duyệt. Không thay đổi parameter rows đã được dùng bởi calculation run đã hoàn tất.
+`PARAMETER_COUNT` là số dòng parameter được phê duyệt và có hiệu lực của version tại ngày chạy; không phải số exposure hoặc số pool thực tế sử dụng. Calculation vẫn kiểm tra từng exposure có đúng một PD floor và từng off-balance record khớp CCF mapping.
+
+Manifest chỉ được tạo sau khi parameter đã được phê duyệt. Không sửa parameter rows hoặc manifest của run đã được sử dụng; nếu cần thay đổi parameter snapshot, tạo run mới để giữ khả năng tái lập.
 
 ### 4.2 CCF mapping
 
-`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải là mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance.
+`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance.
 
-Nếu run có off-balance input, tạo `RunParameterManifest` với `PARAMETER_TYPE = 'CCF_MAPPING'`, `PARAMETER_VERSION` khớp EngineRun, `APPROVAL_STATUS = 'APPROVED'`, `EFFECTIVE_DATE` không sau PROCESS_DATE và `PARAMETER_COUNT` bằng số mapping approved của version đó. EAD procedure sẽ đối chiếu manifest, mapping và CCF trên từng off-balance record.
-
-Nếu run không có off-balance record, vẫn phải tạo `OFF_BALANCE_INPUT` manifest với `ROW_COUNT = 0`; không cần CCF mapping manifest cho run đó.
-
-Ví dụ ghi nhận CCF mapping sau khi đã hoàn tất phê duyệt:
-
-    DECLARE @RUN_ID bigint = 1;
-    DECLARE
-        @PROCESS_DATE date,
-        @PARAMETER_VERSION varchar(30);
-
-    SELECT
-        @PROCESS_DATE = PROCESS_DATE,
-        @PARAMETER_VERSION = PARAMETER_VERSION
-    FROM irb_control.EngineRun
-    WHERE RUN_ID = @RUN_ID;
-
-    INSERT INTO irb_control.RunParameterManifest
-    (
-        RUN_ID, PARAMETER_TYPE, PARAMETER_VERSION, APPROVAL_STATUS,
-        EFFECTIVE_DATE, PARAMETER_COUNT
-    )
-    SELECT
-        @RUN_ID,
-        'CCF_MAPPING',
-        @PARAMETER_VERSION,
-        'APPROVED',
-        @PROCESS_DATE,
-        COUNT(*)
-    FROM irb_param.CCFMapping
-    WHERE PARAMETER_VERSION = @PARAMETER_VERSION
-      AND APPROVAL_STATUS = 'APPROVED'
-    HAVING COUNT(*) > 0;
+Không cần INSERT CCF manifest thủ công. `usp_RegisterRunParameterManifests` chỉ đăng ký `CCF_MAPPING` khi `OFF_BALANCE_INPUT` có dữ liệu. Nếu không có off-balance records, vẫn phải tạo `OFF_BALANCE_INPUT` manifest với `ROW_COUNT = 0`; CCF manifest không bắt buộc.
 
 
 ## 5. Chạy calculation định kỳ
