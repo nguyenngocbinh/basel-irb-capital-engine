@@ -257,12 +257,12 @@ Portfolio EL source SQL là SQL nghiệp vụ do project owner cung cấp; cần
 
 ### 6.1 Nạp Exposure từ contract-level source
 
-Nguồn: `[DEFAULT].[dbo].[ODR_CONTRACT_LEVEL_ECL]`, thông qua `irb_stage.vw_ExposureSource`.
+Nguồn: `[DEFAULT].[dbo].[ODR_CONTRACT_LEVEL_ECL]` (alias `b`), thông qua `irb_stage.vw_ExposureSource`. Với thẻ tín dụng (`MODUL = 'CC'`), view tra cứu account number tại `DMT.dbo.VISA028_CLEAN` (alias `v`) theo đồng thời `PROCESS_DATE`, `CARD_NUMBER = CONTRACT_ID` và `CUSTOMER_ID`.
 
 | Exposure field | Mapping |
 |---|---|
 | `PROCESS_DATE` | `EngineRun.PROCESS_DATE`; lọc snapshot cùng ngày |
-| `EXPOSURE_ID`, `ACCOUNT_ID` | `CONTRACT_ID` |
+| `EXPOSURE_ID`, `ACCOUNT_ID` | Nếu `MODUL <> 'CC'`: `CONTRACT_ID`; nếu `MODUL = 'CC'`: `REPLACE(VISA028_CLEAN.ACCOUNT_NUMBER, 'A', '')` |
 | `CUSTOMER_ID` | `CUSTOMER_ID` từ source |
 | `OUTSTANDING_BALANCE` | `OS_AMOUNT`; source đã quy đổi VND, không nhân/chia tỷ giá |
 | `POOL_ID`, `POOL_NAME` | `basel.vw_PortfolioEL_IRB_PD`, ghép theo ngày báo cáo và account |
@@ -272,7 +272,7 @@ Nguồn: `[DEFAULT].[dbo].[ODR_CONTRACT_LEVEL_ECL]`, thông qua `irb_stage.vw_Ex
 
 `EXPOSURE_CLASS` được chuẩn hóa từ `POOL_NAME`: `RETAIL_LN_MORTGAGE` → `HOME_MORTGAGE`; `RETAIL_CARD` và `RETAIL_OVERDRAFT` → `QRRE`; các pool `CORP_*` → `CORPORATE`; các pool Retail còn lại → `OTHER_RETAIL`. `IRB_APPROACH` để NULL do nguồn PD view hiện không cung cấp approach.
 
-Loader `irb_stage.usp_LoadExposure @RUN_ID` kiểm tra source snapshot, khóa contract, `OS_AMOUNT`, tính duy nhất sau khi ghép PD và tính đầy đủ của pool mapping. Loader chạy theo transaction và có thể chạy lại cho cùng RUN_ID. `DEFAULT_FLAG` được để NULL ở bước này; cần chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` sau đó để cập nhật theo customer-level default snapshot.
+Loader `irb_stage.usp_LoadExposure @RUN_ID` kiểm tra source snapshot, `ACCOUNT_ID` đã chuẩn hóa, `CONTRACT_ID` nguồn, `OS_AMOUNT`, tính duy nhất của account sau khi ghép VISA/PD và tính đầy đủ của pool mapping. PD mapping được ghép theo `REPORTING_DATE + ACCOUNT_ID`; `SOURCE_RECORD_ID` vẫn lưu `CONTRACT_ID` gốc để truy vết. Loader chạy theo transaction và có thể chạy lại cho cùng RUN_ID. `DEFAULT_FLAG` được để NULL ở bước này; cần chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` sau đó để cập nhật theo customer-level default snapshot.
 
 Thứ tự nạp dữ liệu:
 
