@@ -64,8 +64,9 @@ IF NOT EXISTS
     FROM sys.check_constraints
     WHERE parent_object_id = OBJECT_ID(N'irb_stage.RegulatoryLGDInput')
       AND name = N'CK_RegulatoryLGDInput_LGD'
+      AND definition LIKE N'%1.05%'
 )
-    THROW 53010, 'Regulatory LGD must be constrained to [0, 1].', 1;
+    THROW 53010, 'Regulatory LGD input constraint must allow values up to 1.05.', 1;
 
 DECLARE @VALIDATOR nvarchar(max) =
     OBJECT_DEFINITION(OBJECT_ID(N'irb_stage.usp_ValidateRegulatoryLGDInputs'));
@@ -75,9 +76,8 @@ IF @VALIDATOR IS NULL
    OR @VALIDATOR NOT LIKE N'%COLLATERAL_ALLOCATION_INPUT%'
    OR @VALIDATOR NOT LIKE N'%SUM(a.ALLOCATED_AMOUNT) > c.GROSS_MARKET_VALUE%'
    OR @VALIDATOR NOT LIKE N'%LGDCalibration%'
-    THROW 53011, 'Regulatory LGD validator is missing required reconciliation controls.', 1;
-
-PRINT 'PASS: Regulatory LGD and collateral staging contracts are available.';
+   OR @VALIDATOR NOT LIKE N'%HAVING COUNT_BIG(*) > 1%'
+    THROW 53011, 'Regulatory LGD validator is missing required assignment or collateral reconciliation controls.', 1;
 
 IF COL_LENGTH(N'irb_stage.CollateralInput', N'VALUATION_DATE') IS NULL
    OR COL_LENGTH(N'irb_stage.CollateralInput', N'GROSS_MARKET_VALUE') IS NULL
@@ -94,16 +94,5 @@ IF COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'ASSIGNMENT_LEVEL') IS NULL
    OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'EVIDENCE_REFERENCE') IS NULL
    OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'PARAMETER_VERSION') IS NULL
     THROW 53014, 'Regulatory LGD assignment and provenance fields are incomplete.', 1;
-
-DECLARE @VALIDATOR nvarchar(max) =
-    OBJECT_DEFINITION(OBJECT_ID(N'irb_stage.usp_ValidateRegulatoryLGDInputs'));
-
-IF @VALIDATOR IS NULL
-   OR @VALIDATOR NOT LIKE N'%LGD_REGULATORY%'
-   OR @VALIDATOR NOT LIKE N'%COLLATERAL_ALLOCATION_INPUT%'
-   OR @VALIDATOR NOT LIKE N'%SUM(a.ALLOCATED_AMOUNT) > c.GROSS_MARKET_VALUE%'
-   OR @VALIDATOR NOT LIKE N'%LGDCalibration%'
-   OR @VALIDATOR NOT LIKE N'%HAVING COUNT_BIG(*) > 1%'
-    THROW 53015, 'Regulatory LGD validator is missing assignment or collateral reconciliation controls.', 1;
 
 PRINT 'PASS: Regulatory LGD and collateral input contracts are complete.';
