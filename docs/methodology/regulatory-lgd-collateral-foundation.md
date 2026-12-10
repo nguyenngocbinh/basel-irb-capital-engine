@@ -61,3 +61,27 @@ Các nội dung sau cần methodology và nguồn dữ liệu được xác nh�
 - Regulatory LGD floor hoặc các treatment riêng cho từng loại exposure.
 
 Do đó, các bảng trong giai đoạn này là staging/validation foundation, chưa phải collateral recognition engine hoặc regulatory LGD calculation engine.
+
+
+## 6. Thứ tự triển khai
+
+1. `database/reference/001_schema.sql`
+2. `database/controls/005_run_manifest_and_result.sql`
+3. `database/staging/002_input_contract.sql`
+4. `database/parameters/003_parameter_contract.sql`
+5. `database/staging/010_collateral_input.sql`
+6. `database/staging/011_collateral_allocation_input.sql`
+7. `database/staging/012_regulatory_lgd_input.sql`
+8. `database/validation/usp_ValidateRegulatoryLGDInputs.sql`
+9. `tests/sql/lgd/01_test_regulatory_lgd_collateral_contract.sql`
+
+Trước khi gọi validator, cần nạp ba input snapshots và ghi đủ input manifests; đồng thời ghi parameter manifest `LGD_REGULATORY` theo version, effective date, approval status và số lượng active approved `LGDCalibration` rows có Regulatory LGD.
+
+Ví dụ:
+
+```sql
+EXEC irb_stage.usp_ValidateRegulatoryLGDInputs
+    @RUN_ID = 1;
+```
+
+Validator không sinh Regulatory LGD. Nó chỉ xác nhận input snapshot khớp parameter assignment đã phê duyệt và collateral allocation không vượt gross market value.
