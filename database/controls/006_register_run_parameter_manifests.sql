@@ -93,14 +93,24 @@ BEGIN
         WHERE RUN_ID = @RUN_ID
           AND INPUT_NAME = 'OFF_BALANCE_INPUT';
 
+        IF EXISTS
+        (
+            SELECT 1
+            FROM irb_stage.OffBalanceInput
+            WHERE RUN_ID = @RUN_ID
+              AND
+              (
+                  PROCESS_DATE <> @PROCESS_DATE
+                  OR PARAMETER_VERSION <> @PARAMETER_VERSION
+              )
+        )
+            THROW 52815, 'Off-balance records do not match the run PROCESS_DATE and PARAMETER_VERSION.', 1;
+
         IF @MANIFEST_OFF_BALANCE_COUNT IS NULL
            OR @MANIFEST_OFF_BALANCE_COUNT <> @OFF_BALANCE_COUNT
-           OR
-           (
-               @MANIFEST_OFF_BALANCE_DISTINCT_ACCOUNT_COUNT IS NOT NULL
-               AND @MANIFEST_OFF_BALANCE_DISTINCT_ACCOUNT_COUNT <> @OFF_BALANCE_DISTINCT_ACCOUNT_COUNT
-           )
-            THROW 52808, 'OFF_BALANCE_INPUT manifest is missing or does not reconcile to the run snapshot.', 1;
+           OR @MANIFEST_OFF_BALANCE_DISTINCT_ACCOUNT_COUNT IS NULL
+           OR @MANIFEST_OFF_BALANCE_DISTINCT_ACCOUNT_COUNT <> @OFF_BALANCE_DISTINCT_ACCOUNT_COUNT
+            THROW 52808, 'OFF_BALANCE_INPUT manifest is missing or its row/account counts do not reconcile to the run snapshot.', 1;
 
         IF @OFF_BALANCE_COUNT = 0
            AND EXISTS
