@@ -62,9 +62,10 @@ Triển khai theo thứ tự:
 1. `database/staging/003_off_balance_input.sql`
 2. `database/staging/008_off_balance_currency.sql`
 3. `database/parameters/004_ccf_mapping.sql`
-4. `database/controls/007_ead_result.sql`
-5. `database/calculations/ead/usp_CalculateEAD.sql`
-6. `tests/sql/ead/01_test_ead_contract.sql`
+4. `database/staging/009_off_balance_product_code.sql` (chỉ áp dụng khi nâng cấp database cũ đang dùng `ERA_CONTRACT_TYPE`)
+5. `database/controls/007_ead_result.sql`
+6. `database/calculations/ead/usp_CalculateEAD.sql`
+7. `tests/sql/ead/01_test_ead_contract.sql`
 
 Ví dụ:
 
