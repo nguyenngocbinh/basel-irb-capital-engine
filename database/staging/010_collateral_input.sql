@@ -18,7 +18,7 @@ BEGIN
         CONSTRAINT PK_CollateralInput
             PRIMARY KEY (RUN_ID, COLLATERAL_ID),
         CONSTRAINT UQ_CollateralInput_SourceRecord
-            UNIQUE (RUN_ID, SOURCE_RECORD_ID),
+            UNIQUE (RUN_ID, SOURCE_SYSTEM, SOURCE_RECORD_ID),
         CONSTRAINT FK_CollateralInput_EngineRun
             FOREIGN KEY (RUN_ID) REFERENCES irb_control.EngineRun(RUN_ID),
         CONSTRAINT CK_CollateralInput_MarketValue
