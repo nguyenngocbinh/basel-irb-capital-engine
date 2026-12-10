@@ -1,14 +1,14 @@
-# Data contracts
+# Data Contract
 
-Every input contract must specify:
+Mỗi data contract đầu vào phải mô tả đầy đủ:
 
-- Business definition and regulatory purpose.
-- Source system, schema, table, and field.
-- Grain and business key.
-- Effective date / process date semantics.
-- Data type, unit, currency, range, nullability, and valid values.
-- Transformation and assignment logic.
-- Reconciliation and completeness controls.
-- Lineage and source snapshot identifier.
+- Định nghĩa nghiệp vụ và mục đích regulatory.
+- Source system, schema, table và field.
+- Grain và business key.
+- Ý nghĩa của effective date / process date.
+- Data type, unit, currency, range, nullability và valid value.
+- Logic transformation và assignment.
+- Kiểm soát reconciliation và completeness.
+- Data lineage và source snapshot identifier.
 
-Minimum common keys to assess are `PROCESS_DATE`, exposure identifier, customer/obligor identifier, pool or grade, and methodology / parameter version. The final key contract must be based on verified source metadata rather than assumed names.
+Các khóa chung tối thiểu cần đánh giá gồm `PROCESS_DATE`, exposure identifier, customer/obligor identifier, pool hoặc grade, methodology version và parameter version. Key contract cuối cùng phải dựa trên source metadata đã xác minh, không suy đoán từ tên cột.
