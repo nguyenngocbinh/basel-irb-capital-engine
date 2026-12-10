@@ -91,6 +91,7 @@ IF COL_LENGTH(N'irb_stage.CollateralAllocationInput', N'ALLOCATED_AMOUNT') IS NU
 IF COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'ASSIGNMENT_LEVEL') IS NULL
    OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'ASSIGNMENT_KEY') IS NULL
    OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'RULE_REFERENCE') IS NULL
+   OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'EVIDENCE_REFERENCE') IS NULL
    OR COL_LENGTH(N'irb_stage.RegulatoryLGDInput', N'PARAMETER_VERSION') IS NULL
     THROW 53014, 'Regulatory LGD assignment and provenance fields are incomplete.', 1;
 
