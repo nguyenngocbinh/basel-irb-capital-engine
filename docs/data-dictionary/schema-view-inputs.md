@@ -216,12 +216,12 @@ Staging `irb_stage.LGDInput` cho phép `LGD_BE` và `LGD_DT` trong khoảng [0, 
 
 | Object | Grain | Vai trò |
 |---|---|---|
-| `irb_stage.OffBalanceInput` | RUN_ID + SOURCE_RECORD_ID | Off-balance contract, nominal amount, CCF, credit equivalent và currency |
+| `irb_stage.OffBalanceInput` | RUN_ID + SOURCE_RECORD_ID | Off-balance contract, PRODUCT_TYPE, PRODUCT_CODE, nominal amount, CCF, credit equivalent và currency |
 | `irb_calc.EADResult` | RUN_ID + EXPOSURE_ID | On-balance EAD, off-balance nominal, off-balance credit equivalent và total EAD |
 
 `irb_calc.usp_CalculateEAD @RUN_ID` tổng hợp `Exposure.OUTSTANDING_BALANCE` với tổng `OffBalanceInput.CREDIT_EQUIVALENT_AMOUNT` theo account. Mỗi run phải có `RunInputManifest.INPUT_NAME = 'OFF_BALANCE_INPUT'`, kể cả khi số dòng bằng 0.
 
-Off-balance CCF phải đối chiếu với `irb_param.CCFMapping` đã phê duyệt và `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`. Currency của từng off-balance record phải khớp currency của exposure. Nếu source không cung cấp currency, không được tự gán currency mặc định.
+Off-balance CCF được tra cứu theo `PRODUCT_TYPE + PRODUCT_CODE` và đối chiếu với `irb_param.CCFMapping` đã phê duyệt và `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`. Currency của từng off-balance record phải khớp currency của exposure. Nếu source không cung cấp currency, không được tự gán currency mặc định.
 
 EAD output hiện là foundation calculation; chưa bao gồm đầy đủ các điều chỉnh regulatory như CRM, collateral, netting, accrued interest hoặc default-specific treatment.
 
