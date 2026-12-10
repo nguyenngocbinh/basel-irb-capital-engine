@@ -37,6 +37,10 @@ IF @DEFINITION IS NULL
    OR @DEFINITION NOT LIKE '%52812%'
    OR @DEFINITION NOT LIKE '%52813%'
    OR @DEFINITION NOT LIKE '%52814%'
+   OR @DEFINITION NOT LIKE '%52815%'
+   OR @DEFINITION NOT LIKE '%PROCESS_DATE <> @PROCESS_DATE%'
+   OR @DEFINITION NOT LIKE '%PARAMETER_VERSION <> @PARAMETER_VERSION%'
+   OR @DEFINITION NOT LIKE '%@MANIFEST_OFF_BALANCE_DISTINCT_ACCOUNT_COUNT IS NULL%'
     THROW 52904, 'Manifest registration procedure is missing required parameter, approval, locking or immutability controls.', 1;
 
 PRINT 'PASS: run parameter manifest registration contract is available.';
