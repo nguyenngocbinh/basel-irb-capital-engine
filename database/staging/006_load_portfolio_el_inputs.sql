@@ -181,6 +181,27 @@ BEGIN
     )
         THROW 52413, 'LGD source contains missing or invalid LGD values; valid range is [0, 1.05].', 1;
 
+    IF EXISTS
+    (
+        SELECT 1
+        FROM #PDSource
+        WHERE POOL_NAME NOT IN
+        (
+            'RETAIL_LN_MORTGAGE',
+            'RETAIL_LN_AUTO',
+            'RETAIL_LN_CONS_SEC',
+            'RETAIL_LN_CONS_UNSEC',
+            'RETAIL_LN_OTHERS',
+            'RETAIL_CARD',
+            'RETAIL_OVERDRAFT',
+            'CORP_LARGE_LOAN',
+            'CORP_MEDIUM_LOAN',
+            'CORP_SMALL_LOAN'
+        )
+    )
+        THROW 52423, 'PD source contains a POOL_NAME without an approved staging classification.', 1;
+
+
     SELECT @EXPOSURE_COUNT = COUNT_BIG(*)
     FROM irb_stage.Exposure
     WHERE RUN_ID = @RUN_ID;
