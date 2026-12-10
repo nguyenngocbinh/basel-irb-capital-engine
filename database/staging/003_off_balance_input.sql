@@ -12,6 +12,7 @@ BEGIN
         NOMINAL_AMOUNT            decimal(19,4) NOT NULL,
         CCF                      decimal(9,8) NOT NULL,
         CREDIT_EQUIVALENT_AMOUNT  decimal(19,4) NOT NULL,
+        CURRENCY_CODE             char(3) NOT NULL,
         PARAMETER_VERSION         varchar(30) NOT NULL,
         SOURCE_SYSTEM             varchar(50) NOT NULL,
         LOAD_AT                   datetime2(0) NOT NULL
