@@ -93,6 +93,8 @@ Calculation dùng `Exposure.EXPOSURE_CLASS`, không suy ra exposure class từ c
 - `QRRE`: correlation 4% theo công thức nền hiện tại.
 - `OTHER_RETAIL`: retail asset correlation function.
 
+Loader và calculation kiểm tra tính nhất quán giữa pool và `Exposure.EXPOSURE_CLASS`: Corporate pools phải là `CORPORATE`; Mortgage được phân loại `HOME_MORTGAGE` hoặc `OTHER_RETAIL` theo eligibility; Auto/Consumer/Other Retail phải là `OTHER_RETAIL`; Card/Overdraft có thể là `QRRE` hoặc `OTHER_RETAIL` tùy kết quả eligibility đã được phê duyệt. Calculation không tự suy ra QRRE từ tên sản phẩm.
+
 Các giá trị/công thức này cần được đối chiếu với regulatory mapping và approval trước khi dùng làm regulatory capital.
 
 ## 7. Output
