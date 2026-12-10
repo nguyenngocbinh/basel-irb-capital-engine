@@ -175,26 +175,6 @@ BEGIN
             THROW 52722, 'OffBalanceInput CCF does not match exactly one approved CCF mapping.', 1;
     END;
 
-    IF EXISTS
-    (
-        SELECT ACCOUNT_ID
-        FROM irb_stage.OffBalanceInput
-        WHERE RUN_ID = @RUN_ID
-        GROUP BY ACCOUNT_ID
-        HAVING COUNT_BIG(*) > 0
-    )
-       AND EXISTS
-       (
-           SELECT 1
-           FROM irb_stage.OffBalanceInput AS o
-           INNER JOIN irb_stage.Exposure AS e
-               ON e.RUN_ID = o.RUN_ID
-              AND e.ACCOUNT_ID = o.ACCOUNT_ID
-           WHERE o.RUN_ID = @RUN_ID
-             AND o.CURRENCY_CODE <> e.CURRENCY_CODE
-       )
-        THROW 52723, 'Off-balance amounts must use the same currency as the matched exposure.', 1;
-
     CREATE TABLE #OffBalanceAggregate
     (
         ACCOUNT_ID varchar(100) NOT NULL PRIMARY KEY,
