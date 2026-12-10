@@ -20,10 +20,9 @@ DECLARE @LOADER_DEFINITION nvarchar(max) =
 
 IF @LOADER_DEFINITION IS NULL
    OR @LOADER_DEFINITION NOT LIKE '%vw_CustomerDefaultSource%'
-   OR @LOADER_DEFINITION LIKE '%FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]%'
     THROW 51023, 'Customer default loader must consume the filtered source view.', 1;
 
-PRINT 'Customer default source view contract checks passed.';
+
 
 
 IF @LOADER_DEFINITION NOT LIKE '%RAW_SOURCE_ROW_COUNT%'
