@@ -18,8 +18,6 @@ BEGIN
         @RAW_SOURCE_ROW_COUNT bigint,
         @VALID_SOURCE_ROW_COUNT bigint,
         @INVALID_FLAG_ROW_COUNT bigint,
-        @SOURCE_MIN_DATE date,
-        @SOURCE_MAX_DATE date,
         @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_CustomerDefaultSource';
 
     IF @RUN_ID IS NULL
@@ -71,12 +69,6 @@ BEGIN
     FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
     WHERE PROCESS_DATE >= @PROCESS_DATE
       AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
-
-    SELECT
-        @SOURCE_MIN_DATE = MIN(CONVERT(date, PROCESS_DATE)),
-        @SOURCE_MAX_DATE = MAX(CONVERT(date, PROCESS_DATE))
-    FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
-    WHERE PROCESS_DATE IS NOT NULL;
 
     IF @RAW_SOURCE_ROW_COUNT = 0
         THROW 52214, 'Customer default raw source has no rows for the EngineRun PROCESS_DATE. Check source snapshot date.', 1;
