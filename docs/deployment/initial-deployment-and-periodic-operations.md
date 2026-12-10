@@ -211,6 +211,14 @@ Không sử dụng procedure cũ `usp_LoadPortfolioELInputs`; loader PD và LGD 
 
 ### 5.4 Nạp Off-balance input và manifest
 
+Nạp off-balance từ cùng nguồn `irb_stage.vw_ExposureSource` bằng procedure:
+
+    EXEC irb_stage.usp_LoadOffBalanceInput @RUN_ID = 1;
+
+Procedure chỉ lấy `MODUL = 'lc_bl'`, sử dụng `OS_AMOUNT` làm `NOMINAL_AMOUNT`, lấy `PRODUCT_CODE` để resolve duy nhất một `PRODUCT_TYPE + CCF` đã `APPROVED` trong `irb_param.CCFMapping` theo parameter version của run, và quy đổi `CREDIT_EQUIVALENT_AMOUNT = ROUND(NOMINAL_AMOUNT * CCF, 4)`. Currency hiện theo contract của Exposure loader là `VND`. Mỗi LC_BL account phải khớp đúng một Exposure cùng run và CUSTOMER_ID phải nhất quán. Nếu một account có nhiều LC_BL record, loader dừng vì source view hiện chưa cung cấp contract-level identifier riêng để tạo `SOURCE_RECORD_ID` duy nhất.
+
+Procedure tự nạp `irb_stage.OffBalanceInput` và tạo/cập nhật `OFF_BALANCE_INPUT` manifest trong cùng transaction. Nếu snapshot không có `lc_bl`, procedure vẫn tạo manifest với row count và distinct account count bằng 0. CCF mapping phải được phê duyệt trước khi nạp population có dữ liệu; procedure không tự suy đoán hoặc gán CCF.
+
 Nếu có off-balance records, ETL nạp `irb_stage.OffBalanceInput` với các trường `RUN_ID`, `PROCESS_DATE`, `SOURCE_RECORD_ID`, `ACCOUNT_ID`, `CUSTOMER_ID`, `PRODUCT_TYPE`, `PRODUCT_CODE`, `NOMINAL_AMOUNT`, `CCF`, `CREDIT_EQUIVALENT_AMOUNT`, `CURRENCY_CODE`, `PARAMETER_VERSION`, `SOURCE_SYSTEM`.
 
 `CREDIT_EQUIVALENT_AMOUNT` phải bằng `ROUND(NOMINAL_AMOUNT * CCF, 4)`. CCF và product mapping phải khớp CCFMapping approved. Không tự gán currency hoặc CCF khi source thiếu dữ liệu.
