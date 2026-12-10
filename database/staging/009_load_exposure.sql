@@ -44,11 +44,8 @@ BEGIN
           AND
           (
               NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
-              OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))), '') IS NULL
-              OR LEN(CONVERT(varchar(max), CONTRACT_ID)) > 100
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
-              OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
               OR TRY_CONVERT(decimal(19,4), OS_AMOUNT) IS NULL
               OR TRY_CONVERT(decimal(19,4), OS_AMOUNT) < 0
           )
