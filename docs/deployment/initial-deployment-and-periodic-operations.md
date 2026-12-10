@@ -162,6 +162,37 @@ Nếu run có off-balance input, tạo `RunParameterManifest` với `PARAMETER_T
 
 Nếu run không có off-balance record, vẫn phải tạo `OFF_BALANCE_INPUT` manifest với `ROW_COUNT = 0`; không cần CCF mapping manifest cho run đó.
 
+Ví dụ ghi nhận CCF mapping sau khi đã hoàn tất phê duyệt:
+
+    DECLARE @RUN_ID bigint = 1;
+    DECLARE
+        @PROCESS_DATE date,
+        @PARAMETER_VERSION varchar(30);
+
+    SELECT
+        @PROCESS_DATE = PROCESS_DATE,
+        @PARAMETER_VERSION = PARAMETER_VERSION
+    FROM irb_control.EngineRun
+    WHERE RUN_ID = @RUN_ID;
+
+    INSERT INTO irb_control.RunParameterManifest
+    (
+        RUN_ID, PARAMETER_TYPE, PARAMETER_VERSION, APPROVAL_STATUS,
+        EFFECTIVE_DATE, PARAMETER_COUNT
+    )
+    SELECT
+        @RUN_ID,
+        'CCF_MAPPING',
+        @PARAMETER_VERSION,
+        'APPROVED',
+        @PROCESS_DATE,
+        COUNT(*)
+    FROM irb_param.CCFMapping
+    WHERE PARAMETER_VERSION = @PARAMETER_VERSION
+      AND APPROVAL_STATUS = 'APPROVED'
+    HAVING COUNT(*) > 0;
+
+
 ## 5. Chạy calculation định kỳ
 
 ### 5.1 Tạo một EngineRun mới
