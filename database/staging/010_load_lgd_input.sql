@@ -40,6 +40,7 @@ BEGIN
           AND
           (
               ACCOUNT_ID IS NULL
+              OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
               OR LEN(CONVERT(varchar(max), MODEL_NAME)) > 100
               OR LEN(CONVERT(varchar(max), PREBIN)) > 100
