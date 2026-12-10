@@ -70,7 +70,7 @@ Procedure tự resolve `PROCESS_DATE` và `PARAMETER_VERSION` từ `EngineRun`. 
 
 `EFFECTIVE_DATE` trong manifest là `PROCESS_DATE` của run. Ngày hiệu lực thực tế của PD Floor được xác định bằng `EFFECTIVE_FROM` và `EFFECTIVE_TO` trong `irb_param.PDFloor`. `PARAMETER_COUNT` là số dòng parameter đã được phê duyệt và có hiệu lực, không phải số exposure.
 
-Procedure có tính idempotent: chạy lại cùng run và cùng parameter snapshot thì không tạo bản ghi trùng. Nếu manifest đã tồn tại nhưng khác snapshot hiện tại, procedure dừng thay vì cập nhật. Calculation tiếp tục kiểm tra coverage chính xác ở cấp exposure/record.
+Procedure có tính idempotent: chạy lại cùng run với các trường manifest không đổi thì không tạo bản ghi trùng. Nếu version, approval status, effective date hoặc parameter count khác manifest đã ghi nhận, procedure dừng thay vì cập nhật. Manifest hiện lưu version, ngày hiệu lực và số lượng; nội dung parameter rows vẫn phải được bảo vệ bằng governance và quyền truy cập. Calculation tiếp tục kiểm tra coverage chính xác ở cấp exposure/record.
 
 ## 6. Phân loại correlation
 
