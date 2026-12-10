@@ -188,6 +188,27 @@ BEGIN
 
     IF EXISTS
     (
+        SELECT l.EXPOSURE_ID
+        FROM irb_stage.RegulatoryLGDInput AS l
+        INNER JOIN irb_param.LGDCalibration AS p
+            ON p.PARAMETER_VERSION = l.PARAMETER_VERSION
+           AND p.EXPOSURE_CLASS = l.EXPOSURE_CLASS
+           AND p.ASSIGNMENT_LEVEL = l.ASSIGNMENT_LEVEL
+           AND p.ASSIGNMENT_KEY = l.ASSIGNMENT_KEY
+           AND p.EFFECTIVE_FROM <= @PROCESS_DATE
+           AND (p.EFFECTIVE_TO IS NULL OR p.EFFECTIVE_TO >= @PROCESS_DATE)
+           AND p.APPROVAL_STATUS = 'APPROVED'
+           AND p.LGD_REGULATORY IS NOT NULL
+           AND p.LGD_REGULATORY = l.LGD_REGULATORY
+           AND p.COLLATERAL_TREATMENT = l.COLLATERAL_TREATMENT
+        WHERE l.RUN_ID = @RUN_ID
+        GROUP BY l.EXPOSURE_ID
+        HAVING COUNT_BIG(*) > 1
+    )
+        THROW 52917, 'Regulatory LGD input matches multiple active approved LGDCalibration assignments.', 1;
+
+    IF EXISTS
+    (
         SELECT 1
         FROM irb_stage.RegulatoryLGDInput AS l
         LEFT JOIN irb_param.LGDCalibration AS p
