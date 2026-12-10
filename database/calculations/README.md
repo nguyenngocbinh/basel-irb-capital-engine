@@ -1,14 +1,14 @@
-# Calculation layer
+# Calculation Layer
 
-Calculation procedures will be added only after the regulatory mapping and internal methodology have been signed off.
+Chỉ bổ sung calculation procedure sau khi regulatory mapping và methodology nội bộ đã được phê duyệt.
 
-The initial contract separates:
+Thiết kế contract ban đầu tách biệt các nội dung:
 
-- Exposure class and approach eligibility.
+- Exposure class và điều kiện áp dụng IRB Approach.
 - Parameter assignment.
-- Performing exposures.
-- Defaulted exposures.
-- EL and capital rate.
-- EAD and RWA, deferred to a later phase.
+- Performing exposure.
+- Defaulted exposure.
+- EL và capital rate.
+- EAD và RWA: để ở giai đoạn triển khai sau.
 
-Every procedure must accept an explicit `RUN_ID`, use one immutable input snapshot, and write outputs that can be reproduced using the stored methodology and parameter versions.
+Mỗi procedure phải nhận `RUN_ID` tường minh, sử dụng một input snapshot bất biến và ghi output có thể tái lập dựa trên methodology version và parameter version đã lưu.
