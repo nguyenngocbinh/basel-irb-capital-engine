@@ -24,3 +24,12 @@ IF @LOADER_DEFINITION IS NULL
     THROW 51023, 'Customer default loader must consume the filtered source view.', 1;
 
 PRINT 'Customer default source view contract checks passed.';
+
+
+IF @LOADER_DEFINITION NOT LIKE '%RAW_SOURCE_ROW_COUNT%'
+   OR @LOADER_DEFINITION NOT LIKE '%VALID_SOURCE_ROW_COUNT%'
+   OR @LOADER_DEFINITION NOT LIKE '%52214%'
+   OR @LOADER_DEFINITION NOT LIKE '%52215%'
+    THROW 51024, 'Customer default loader must distinguish missing source snapshots from invalid flag populations.', 1;
+
+PRINT 'Customer default source diagnostic checks passed.';
