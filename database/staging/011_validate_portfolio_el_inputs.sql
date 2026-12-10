@@ -19,7 +19,9 @@ BEGIN
         @EXPOSURE_COUNT bigint,
         @LGD_COUNT bigint,
         @MISSING_LGD bigint,
-        @EXTRA_LGD bigint;
+        @EXTRA_LGD bigint,
+        @MISSING_EXPOSURE bigint,
+        @EXTRA_EXPOSURE bigint;
 
     SELECT @PD_COUNT=COUNT_BIG(*) FROM irb_stage.PDInput WHERE RUN_ID=@RUN_ID;
     SELECT @EXPOSURE_COUNT=COUNT_BIG(*) FROM irb_stage.Exposure WHERE RUN_ID=@RUN_ID;
@@ -30,6 +32,18 @@ BEGIN
     LEFT JOIN irb_stage.LGDInput l
       ON l.RUN_ID=p.RUN_ID AND l.EXPOSURE_ID=p.EXPOSURE_ID
     WHERE p.RUN_ID=@RUN_ID AND l.EXPOSURE_ID IS NULL;
+
+    SELECT @MISSING_EXPOSURE=COUNT_BIG(*)
+    FROM irb_stage.PDInput p
+    LEFT JOIN irb_stage.Exposure e
+      ON e.RUN_ID=p.RUN_ID AND e.EXPOSURE_ID=p.EXPOSURE_ID
+    WHERE p.RUN_ID=@RUN_ID AND e.EXPOSURE_ID IS NULL;
+
+    SELECT @EXTRA_EXPOSURE=COUNT_BIG(*)
+    FROM irb_stage.Exposure e
+    LEFT JOIN irb_stage.PDInput p
+      ON p.RUN_ID=e.RUN_ID AND p.EXPOSURE_ID=e.EXPOSURE_ID
+    WHERE e.RUN_ID=@RUN_ID AND p.EXPOSURE_ID IS NULL;
 
     SELECT @EXTRA_LGD=COUNT_BIG(*)
     FROM irb_stage.LGDInput l
@@ -43,13 +57,15 @@ BEGIN
         @EXPOSURE_COUNT AS EXPOSURE_COUNT,
         @LGD_COUNT AS LGD_COUNT,
         @MISSING_LGD AS MISSING_LGD_COUNT,
-        @EXTRA_LGD AS EXTRA_LGD_COUNT;
+        @EXTRA_LGD AS EXTRA_LGD_COUNT,
+        @MISSING_EXPOSURE AS MISSING_EXPOSURE_COUNT,
+        @EXTRA_EXPOSURE AS EXTRA_EXPOSURE_COUNT;
 
     IF @PD_COUNT=0
         THROW 52443, 'PDInput is empty.', 1;
 
-    IF @PD_COUNT<>@EXPOSURE_COUNT
-        THROW 52444, 'Exposure population does not reconcile to PDInput population.', 1;
+    IF @PD_COUNT<>@EXPOSURE_COUNT OR @MISSING_EXPOSURE>0 OR @EXTRA_EXPOSURE>0
+        THROW 52444, 'Exposure account population does not reconcile one-to-one to PDInput population.', 1;
 
     IF @MISSING_LGD>0 OR @EXTRA_LGD>0 OR @LGD_COUNT<>@PD_COUNT
         THROW 52445, 'LGDInput does not reconcile one-to-one to the PDInput population.', 1;
