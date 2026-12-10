@@ -60,9 +60,47 @@ BEGIN
     )
         THROW 52407, 'Portfolio EL adapter requires one staged EXPOSURE per ACCOUNT_ID in a run.', 1;
 
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_PD
+        WHERE REPORTING_DATE >= @PROCESS_DATE
+          AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND
+          (
+              ACCOUNT_ID IS NULL
+              OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
+              OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
+              OR LEN(CONVERT(varchar(max), RATING)) > 50
+              OR LEN(CONVERT(varchar(max), MODEL_TYPE)) > 50
+              OR LEN(CONVERT(varchar(max), POOL_ID)) > 100
+              OR LEN(CONVERT(varchar(max), POOL_NAME)) > 100
+              OR LEN(CONVERT(varchar(max), BUCKET)) > 100
+              OR LEN(CONVERT(nvarchar(max), BUCKET_DESC)) > 200
+          )
+    )
+        THROW 52421, 'PD source contains NULL account identifiers or values exceeding the staging column lengths.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM basel.vw_PortfolioEL_IRB_LGD
+        WHERE REPORTING_DATE >= @PROCESS_DATE
+          AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND
+          (
+              ACCOUNT_ID IS NULL
+              OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
+              OR LEN(CONVERT(varchar(max), MODEL_NAME)) > 100
+              OR LEN(CONVERT(varchar(max), PREBIN)) > 100
+              OR LEN(CONVERT(varchar(max), REBIN)) > 100
+          )
+    )
+        THROW 52422, 'LGD source contains NULL account identifiers or values exceeding the staging column lengths.', 1;
+
     SELECT
-        CONVERT(varchar(100), ACCOUNT_ID) AS ACCOUNT_ID,
-        CONVERT(varchar(100), CUSTOMER_ID) AS CUSTOMER_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))) AS CUSTOMER_ID,
         CONVERT(varchar(50), RATING) AS RATING_GRADE,
         CONVERT(varchar(50), MODEL_TYPE) AS MODEL_TYPE,
         CONVERT(varchar(100), POOL_ID) AS POOL_ID,
@@ -76,7 +114,7 @@ BEGIN
       AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
     SELECT
-        CONVERT(varchar(100), ACCOUNT_ID) AS ACCOUNT_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
         CONVERT(varchar(100), MODEL_NAME) AS MODEL_NAME,
         CONVERT(varchar(100), PREBIN) AS PREBIN,
         CONVERT(varchar(100), REBIN) AS REBIN,
@@ -237,7 +275,7 @@ BEGIN
             p.BUCKET,
             p.BUCKET_DESC,
             p.PD_TTC,
-            'ACCOUNT',
+            NULL,
             'PORTFOLIO_EL',
             p.ACCOUNT_ID
         FROM #PDSource AS p
