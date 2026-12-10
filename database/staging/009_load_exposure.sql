@@ -69,6 +69,7 @@ BEGIN
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID))) AS ACCOUNT_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID))) AS CUSTOMER_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID))) AS SOURCE_RECORD_ID,
         TRY_CONVERT(decimal(19,4), s.OS_AMOUNT) AS OUTSTANDING_BALANCE,
         LTRIM(RTRIM(CONVERT(varchar(100), p.POOL_ID))) AS POOL_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), p.POOL_NAME))) AS POOL_NAME,
@@ -196,7 +197,7 @@ BEGIN
             NULL,
             'VND',
             'DEFAULT',
-            s.ACCOUNT_ID
+            s.SOURCE_RECORD_ID
         FROM #ExposureSource AS s;
 
         SET @EXPOSURE_ROW_COUNT = @@ROWCOUNT;
