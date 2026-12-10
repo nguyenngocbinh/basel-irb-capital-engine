@@ -10,8 +10,11 @@ IF OBJECT_ID(N'irb_stage.usp_LoadCustomerDefault', N'P') IS NULL
 IF COL_LENGTH(N'irb_stage.CustomerDefault', N'DEFAULT_FLAG_CURR') IS NULL
     THROW 52303, 'DEFAULT_FLAG_CURR column is missing.', 1;
 
+IF COL_LENGTH(N'irb_stage.CustomerDefault', N'DEFAULT_FLAG_12M') IS NOT NULL
+    THROW 52307, 'DEFAULT_FLAG_12M must not be part of the CustomerDefault contract.', 1;
+
 IF COL_LENGTH(N'irb_stage.Exposure', N'DEFAULT_FLAG') IS NULL
-    THROW 52304, 'Exposure.DEFAULT_FLAG column is missing.', 1;
+    THROW 52305, 'Exposure.DEFAULT_FLAG column is missing.', 1;
 
 IF NOT EXISTS
 (
@@ -20,7 +23,7 @@ IF NOT EXISTS
     WHERE parent_object_id = OBJECT_ID(N'irb_stage.CustomerDefault')
       AND name = N'PK_CustomerDefault'
 )
-    THROW 52305, 'CustomerDefault must enforce one row per RUN_ID + CUSTOMER_ID.', 1;
+    THROW 52306, 'CustomerDefault must enforce one row per RUN_ID + CUSTOMER_ID.', 1;
 
 IF NOT EXISTS
 (
@@ -29,6 +32,6 @@ IF NOT EXISTS
     WHERE parent_object_id = OBJECT_ID(N'irb_stage.CustomerDefault')
       AND referenced_object_id = OBJECT_ID(N'irb_control.EngineRun')
 )
-    THROW 52306, 'CustomerDefault must reference EngineRun.', 1;
+    THROW 52308, 'CustomerDefault must reference EngineRun.', 1;
 
 PRINT 'PASS: customer default staging contract is available.';
