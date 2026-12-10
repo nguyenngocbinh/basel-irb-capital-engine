@@ -102,6 +102,16 @@ BEGIN
            )
             THROW 52808, 'OFF_BALANCE_INPUT manifest is missing or does not reconcile to the run snapshot.', 1;
 
+        IF @OFF_BALANCE_COUNT = 0
+           AND EXISTS
+           (
+               SELECT 1
+               FROM irb_control.RunParameterManifest WITH (UPDLOCK, HOLDLOCK)
+               WHERE RUN_ID = @RUN_ID
+                 AND PARAMETER_TYPE = 'CCF_MAPPING'
+           )
+            THROW 52814, 'An existing CCF_MAPPING manifest cannot be retained when the off-balance snapshot is empty; create a new RUN_ID for a changed snapshot.', 1;
+
         IF @OFF_BALANCE_COUNT > 0
         BEGIN
             SELECT
