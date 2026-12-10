@@ -1,14 +1,14 @@
-# Testing strategy
+# Chiến lược Kiểm thử
 
-Tests must cover:
+Các kiểm thử phải bao phủ:
 
-1. Input completeness, uniqueness, and valid ranges.
-2. Exposure classification and approach eligibility.
-3. Parameter floors and boundary conditions.
-4. Retail and corporate path separation.
-5. Defaulted versus non-defaulted exposure separation.
-6. Formula reference cases and numerical tolerances.
-7. Reconciliation to independently calculated benchmark results.
-8. Run reproducibility and parameter-version traceability.
+1. Tính đầy đủ, tính duy nhất và miền giá trị hợp lệ của dữ liệu đầu vào.
+2. Phân loại exposure và điều kiện áp dụng IRB Approach.
+3. Parameter floor và các trường hợp biên.
+4. Tách biệt calculation path của Retail và Corporate.
+5. Tách biệt defaulted và non-defaulted exposure.
+6. Các trường hợp tham chiếu của công thức và sai số số học cho phép.
+7. Đối soát với kết quả benchmark được tính độc lập.
+8. Khả năng tái lập run và truy vết parameter version.
 
-Do not create passing tests from unverified regulatory assumptions. Reference cases must cite the approved methodology specification.
+Không tạo kiểm thử đạt chỉ dựa trên giả định regulatory chưa được xác minh. Các trường hợp tham chiếu phải dẫn chiếu đến methodology specification đã được phê duyệt.
