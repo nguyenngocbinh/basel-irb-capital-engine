@@ -19,6 +19,7 @@ IF EXISTS
     SELECT 1
     FROM sys.parameters AS p
     WHERE p.object_id = OBJECT_ID(N'irb_control.usp_RegisterRunParameterManifests')
+      AND p.parameter_id > 0
       AND p.name <> N'@RUN_ID'
 )
     THROW 52903, 'Manifest registration procedure must resolve run metadata internally.', 1;
