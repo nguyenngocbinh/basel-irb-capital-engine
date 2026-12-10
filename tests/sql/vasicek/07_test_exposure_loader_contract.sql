@@ -45,4 +45,37 @@ IF NOT EXISTS
 )
     THROW 52357, 'Exposure class mapping is incomplete.', 1;
 
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.sql_modules
+    WHERE object_id = OBJECT_ID(N'irb_stage.vw_ExposureSource')
+      AND definition LIKE '%VISA028_CLEAN%'
+      AND definition LIKE '%CARD_NUMBER%'
+      AND definition LIKE '%ACCOUNT_NUMBER%'
+      AND definition LIKE '%REPLACE%'
+)
+    THROW 52358, 'Exposure source view must resolve credit card ACCOUNT_ID through VISA028_CLEAN.', 1;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.sql_modules
+    WHERE object_id = OBJECT_ID(N'irb_stage.vw_ExposureSource')
+      AND definition LIKE '%MODUL%'
+      AND definition LIKE '%''CC''%'
+)
+    THROW 52359, 'Exposure source view must distinguish credit card contracts from other products.', 1;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.sql_modules
+    WHERE object_id = OBJECT_ID(N'irb_stage.usp_LoadExposure')
+      AND definition LIKE '%s.ACCOUNT_ID%'
+      AND definition LIKE '%p.ACCOUNT_ID%'
+)
+    THROW 52360, 'Exposure loader must join PD assignment using normalized ACCOUNT_ID.', 1;
+
 PRINT 'PASS: exposure staging contract and loader dependencies are available.';
