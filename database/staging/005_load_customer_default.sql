@@ -48,22 +48,24 @@ BEGIN
 
     SELECT
         @RAW_SOURCE_ROW_COUNT = COUNT_BIG(*),
-        @VALID_SOURCE_ROW_COUNT = COUNT_BIG
+        @VALID_SOURCE_ROW_COUNT = SUM
         (
             CASE
                 WHEN TRY_CONVERT(float, CURRENT_GB) IN (0, 1)
                  AND TRY_CONVERT(float, DEFAULT_FLAG) IN (0, 1)
-                THEN 1
+                THEN CONVERT(bigint, 1)
+                ELSE CONVERT(bigint, 0)
             END
         ),
-        @INVALID_FLAG_ROW_COUNT = COUNT_BIG
+        @INVALID_FLAG_ROW_COUNT = SUM
         (
             CASE
                 WHEN TRY_CONVERT(float, CURRENT_GB) NOT IN (0, 1)
                   OR TRY_CONVERT(float, DEFAULT_FLAG) NOT IN (0, 1)
                   OR CURRENT_GB IS NULL
                   OR DEFAULT_FLAG IS NULL
-                THEN 1
+                THEN CONVERT(bigint, 1)
+                ELSE CONVERT(bigint, 0)
             END
         )
     FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
