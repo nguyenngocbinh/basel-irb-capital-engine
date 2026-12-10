@@ -43,7 +43,9 @@ BEGIN
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND
           (
-              NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))), '') IS NULL
+              NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
+              OR LEN(CONVERT(varchar(max), ACCOUNT_ID)) > 100
+              OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), CONTRACT_ID)) > 100
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
@@ -51,21 +53,21 @@ BEGIN
               OR TRY_CONVERT(decimal(19,4), OS_AMOUNT) < 0
           )
     )
-        THROW 52306, 'Exposure source contains missing identifiers or invalid/negative OS_AMOUNT.', 1;
+        THROW 52306, 'Exposure source contains missing account/contract identifiers or invalid/negative OS_AMOUNT.', 1;
 
     IF EXISTS
     (
-        SELECT LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID)))
+        SELECT LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
-        GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID)))
+        GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         HAVING COUNT_BIG(*) > 1
     )
-        THROW 52307, 'Exposure source contains duplicate PROCESS_DATE + CONTRACT_ID rows.', 1;
+        THROW 52307, 'Exposure source contains duplicate PROCESS_DATE + ACCOUNT_ID rows.', 1;
 
     SELECT
-        LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID))) AS ACCOUNT_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID))) AS ACCOUNT_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID))) AS CUSTOMER_ID,
         TRY_CONVERT(decimal(19,4), s.OS_AMOUNT) AS OUTSTANDING_BALANCE,
         LTRIM(RTRIM(CONVERT(varchar(100), p.POOL_ID))) AS POOL_ID,
@@ -77,7 +79,7 @@ BEGIN
         ON p.REPORTING_DATE >= @PROCESS_DATE
        AND p.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
        AND LTRIM(RTRIM(CONVERT(varchar(100), p.ACCOUNT_ID))) =
-           LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID)))
+           LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
     WHERE s.PROCESS_DATE >= @PROCESS_DATE
       AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
@@ -98,7 +100,7 @@ BEGIN
             ON p.REPORTING_DATE >= @PROCESS_DATE
            AND p.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
            AND LTRIM(RTRIM(CONVERT(varchar(100), p.ACCOUNT_ID))) =
-               LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID)))
+               LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
         WHERE s.PROCESS_DATE >= @PROCESS_DATE
           AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND p.ACCOUNT_ID IS NULL
