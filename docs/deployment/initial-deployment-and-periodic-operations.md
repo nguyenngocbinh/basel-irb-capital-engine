@@ -121,6 +121,8 @@ Toàn bộ script migration được quản lý tập trung trong `database/migr
 
 Nạp `irb_param.PDFloor` cho đúng parameter version, exposure class, pool và khoảng hiệu lực. Với luồng hiện tại, `EXPOSURE_SUBCLASS` được đối chiếu với `PDInput.POOL_NAME`.
 
+Với bộ dữ liệu khởi tạo, sau khi tạo bảng bằng `database/parameters/005_pd_floor.sql`, có thể chạy `database/parameters/006_seed_pd_floor.sql`. Trước khi chạy phải cấu hình `@EFFECTIVE_FROM` thành ngày hiệu lực đã được phê duyệt. Script chỉ seed ở trạng thái `PENDING_VALIDATION`; cần hoàn tất governance và chuyển các dòng đủ điều kiện sang `APPROVED` trước khi đăng ký manifest.
+
 Không có PD floor mặc định được tự động seed. Mọi dòng phải có nguồn tham chiếu và trạng thái phê duyệt theo quy trình governance nội bộ. Performing exposure không có đúng một floor hợp lệ sẽ làm calculation dừng.
 
 Sau khi các parameter cần thiết đã được phê duyệt, tạo manifest thống nhất cho run bằng procedure dùng chung:
