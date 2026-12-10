@@ -16,6 +16,8 @@ BEGIN
         @EXPOSURE_COUNT bigint,
         @OFF_BALANCE_COUNT bigint,
         @MANIFEST_OFF_BALANCE_COUNT bigint,
+        @MANIFEST_DISTINCT_ACCOUNT_COUNT bigint,
+        @DISTINCT_ACCOUNT_COUNT bigint,
         @CCF_PARAMETER_COUNT int,
         @MANIFEST_CCF_PARAMETER_COUNT int,
         @RESULT_COUNT bigint;
@@ -40,6 +42,8 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.Exposure', N'U') IS NULL
        OR OBJECT_ID(N'irb_stage.OffBalanceInput', N'U') IS NULL
        OR OBJECT_ID(N'irb_calc.EADResult', N'U') IS NULL
+       OR OBJECT_ID(N'irb_control.RunInputManifest', N'U') IS NULL
+       OR OBJECT_ID(N'irb_control.RunParameterManifest', N'U') IS NULL
         THROW 52713, 'One or more required EAD objects are missing.', 1;
 
     IF NOT EXISTS
@@ -59,7 +63,9 @@ BEGIN
     FROM irb_stage.OffBalanceInput
     WHERE RUN_ID = @RUN_ID;
 
-    SELECT @MANIFEST_OFF_BALANCE_COUNT = ROW_COUNT
+    SELECT
+        @MANIFEST_OFF_BALANCE_COUNT = ROW_COUNT,
+        @MANIFEST_DISTINCT_ACCOUNT_COUNT = DISTINCT_EXPOSURE_COUNT
     FROM irb_control.RunInputManifest
     WHERE RUN_ID = @RUN_ID
       AND INPUT_NAME = 'OFF_BALANCE_INPUT';
@@ -67,9 +73,15 @@ BEGIN
     IF @EXPOSURE_COUNT = 0
         THROW 52715, 'No staged exposures exist for the supplied RUN_ID.', 1;
 
+    SELECT @DISTINCT_ACCOUNT_COUNT = COUNT_BIG(DISTINCT LTRIM(RTRIM(ACCOUNT_ID)))
+    FROM irb_stage.OffBalanceInput
+    WHERE RUN_ID = @RUN_ID;
+
     IF @MANIFEST_OFF_BALANCE_COUNT IS NULL
        OR @MANIFEST_OFF_BALANCE_COUNT <> @OFF_BALANCE_COUNT
-        THROW 52716, 'OFF_BALANCE_INPUT row count does not reconcile to its run manifest.', 1;
+       OR (@MANIFEST_DISTINCT_ACCOUNT_COUNT IS NOT NULL
+           AND @MANIFEST_DISTINCT_ACCOUNT_COUNT <> @DISTINCT_ACCOUNT_COUNT)
+        THROW 52716, 'OFF_BALANCE_INPUT row count or distinct account count does not reconcile to its run manifest.', 1;
 
     IF EXISTS
     (
@@ -141,6 +153,9 @@ BEGIN
 
     IF @OFF_BALANCE_COUNT > 0
     BEGIN
+        IF OBJECT_ID(N'irb_param.CCFMapping', N'U') IS NULL
+            THROW 52727, 'CCFMapping parameter table is missing.', 1;
+
         SELECT @MANIFEST_CCF_PARAMETER_COUNT = PARAMETER_COUNT
         FROM irb_control.RunParameterManifest
         WHERE RUN_ID = @RUN_ID
