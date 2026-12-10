@@ -4,8 +4,8 @@
 
 Tài liệu này mô tả hai lớp thông tin cần được phân biệt trong Basel IRB Capital Engine:
 
-1. **IRB Engine data contract**: schema và bảng staging/parameter đã được định nghĩa trong repository.
-2. **Portfolio EL source integration**: các nguồn PD/LGD và view phục vụ phép tính Portfolio Expected Loss được cung cấp trong SQL nghiệp vụ đính kèm.
+1. **data contract của IRB Engine**: schema và bảng staging/parameter đã được định nghĩa trong repository.
+2. **luồng tích hợp dữ liệu nguồn Portfolio EL**: các nguồn PD/LGD và view phục vụ phép tính Expected Loss toàn danh mục (Portfolio EL) được cung cấp trong SQL nghiệp vụ đính kèm.
 
 Portfolio EL hiện là một luồng phân tích EL dựa trên PD BASE (TTC) và LGD BE/DT. Đây không phải là bằng chứng rằng các bảng nguồn nằm trong repository hoặc đã được triển khai đồng nhất trên mọi môi trường. Cần xác nhận metadata thực tế tại database đích trước khi triển khai.
 
@@ -31,25 +31,25 @@ SQL nghiệp vụ được cung cấp tham chiếu các database/schema nguồn 
 
 | Database | Schema | Object | Vai trò |
 |---|---|---|---|
-| `IRB_MHRR` | `pd` | `TBL_MAN_FACILITY_RATING_ECL` | PD ở facility/account assignment |
-| `IFRS9_ECL` | `basel_irb` | `TBL_MAN_CUST_RATING_ECL_ACCOUNT` | PD ở customer/account-level rating |
+| `IRB_MHRR` | `pd` | `TBL_MAN_FACILITY_RATING_ECL` | PD ở assignment ở cấp facility/account |
+| `IFRS9_ECL` | `basel_irb` | `TBL_MAN_CUST_RATING_ECL_ACCOUNT` | PD ở rating ở cấp customer/account |
 | `IRB_MHRR` | `lgd` | `irb_tt14_nhnn_lgd_upload` | LGD Retail và các model được lọc |
 | `IFRS9_PROVISIONAL` | `dbo` | `irb_lgd_upload` | LGD Corporate secured/unsecured |
-| `DEFAULT` | `dbo` | `ODR_CONTRACT_LEVEL_ECL` | Outstanding balance dùng để bổ sung OS_AMOUNT ở summary |
+| `DEFAULT` | `dbo` | `ODR_CONTRACT_LEVEL_ECL` | Dư nợ dùng để bổ sung OS_AMOUNT ở bảng tổng hợp |
 
-Đây là source references theo SQL được cung cấp. Chưa có DDL hoặc metadata đầy đủ để xác nhận kiểu dữ liệu, nullability, index và physical ownership của các bảng nguồn.
+Đây là tham chiếu đến nguồn dữ liệu theo SQL được cung cấp. Chưa có DDL hoặc metadata đầy đủ để xác nhận kiểu dữ liệu, khả năng nhận giá trị NULL, index và quyền sở hữu vật lý của các bảng nguồn.
 
-## 3. View layer cho Portfolio EL
+## 3. Lớp View phục vụ Portfolio EL
 
 Các view dưới đây được định nghĩa trong schema `basel` của database chạy Portfolio EL SQL.
 
-### 3.1 Input views
+### 3.1 View đầu vào
 
 #### `basel.vw_PortfolioEL_IRB_PD`
 
 Hợp nhất hai nguồn PD bằng `UNION ALL`.
 
-| Output column | Diễn giải |
+| Cột đầu ra | Diễn giải |
 |---|---|
 | `REPORTING_DATE` | Ngày báo cáo |
 | `ACCOUNT_ID` | Khóa account/facility dùng để ghép PD-LGD |
@@ -62,7 +62,7 @@ Hợp nhất hai nguồn PD bằng `UNION ALL`.
 
 Nguồn thứ nhất là facility rating trong `IRB_MHRR.pd.TBL_MAN_FACILITY_RATING_ECL`; nguồn thứ hai là customer rating trong `IFRS9_ECL.basel_irb.TBL_MAN_CUST_RATING_ECL_ACCOUNT`.
 
-**Điểm kiểm soát:** do sử dụng `UNION ALL`, hai nguồn phải không tạo duplicate `ACCOUNT_ID` trong cùng `REPORTING_DATE`. Nếu một account xuất hiện ở cả hai nguồn, cần xác định precedence/ownership ở upstream; không tự động loại trùng tại view.
+**Điểm kiểm soát:** do sử dụng `UNION ALL`, hai nguồn phải không tạo bản ghi trùng `ACCOUNT_ID` trong cùng `REPORTING_DATE`. Nếu một account xuất hiện ở cả hai nguồn, cần xác định thứ tự ưu tiên/quyền sở hữu dữ liệu ở hệ thống nguồn; không tự động loại trùng tại view.
 
 #### `basel.vw_PortfolioEL_IRB_LGD`
 
@@ -73,9 +73,9 @@ Hợp nhất hai nguồn LGD:
 
 View giữ thêm `MODEL_NAME`, `MODUL`, `PREBIN`, `REBIN` để truy vết phân nhóm/mô hình LGD.
 
-**Điểm kiểm soát:** cần bảo đảm uniqueness theo `REPORTING_DATE + ACCOUNT_ID` cho các account liên quan. Không được mặc định `LGD_DT` trong hai source có cùng định nghĩa nếu chưa xác nhận methodology/source mapping.
+**Điểm kiểm soát:** cần bảo đảm tính duy nhất theo `REPORTING_DATE + ACCOUNT_ID` cho các account liên quan. Không được mặc định `LGD_DT` trong hai nguồn dữ liệu có cùng định nghĩa nếu chưa xác nhận methodology/nguồn dữ liệu mapping.
 
-### 3.2 Output và analytical views
+### 3.2 View đầu ra và phân tích
 
 | View | Grain | Nội dung |
 |---|---|---|
@@ -89,139 +89,139 @@ View giữ thêm `MODEL_NAME`, `MODUL`, `PREBIN`, `REBIN` để truy vết phân
 | `basel.vw_PortfolioEL_Default_Summary` | PROCESS_DATE + POOL_NAME | Riêng account có rating Default |
 | `basel.vw_PortfolioEL_Summary_LGD_Sensitivity` | PROCESS_DATE + POOL_NAME | Chênh lệch và tỷ lệ EL_DT so với EL_BE |
 
-### 3.3 Output table
+### 3.3 Bảng đầu ra
 
 #### `basel.PortfolioEL_Account`
 
-Grain: một record cho mỗi `PROCESS_DATE + ACCOUNT_ID`.
+Grain: một bản ghi cho mỗi `PROCESS_DATE + ACCOUNT_ID`.
 
 Nhóm cột:
 
-- Identification: `PROCESS_DATE`, `ACCOUNT_ID`, `CUSTOMER_ID`.
-- Segmentation: `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC`.
-- Risk parameters: `PD_TTC`, `LGD_BE`, `LGD_DT`.
-- EL outputs: `EL_BE`, `EL_DT`.
-- LGD lineage: `LGD_MODEL_NAME`, `LGD_MODUL`, `LGD_PREBIN`, `LGD_REBIN`.
-- Audit: `CALCULATED_AT`.
+- Thông tin định danh: `PROCESS_DATE`, `ACCOUNT_ID`, `CUSTOMER_ID`.
+- Thông tin phân khúc: `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC`.
+- Thông số rủi ro: `PD_TTC`, `LGD_BE`, `LGD_DT`.
+- Kết quả EL: `EL_BE`, `EL_DT`.
+- Truy vết LGD: `LGD_MODEL_NAME`, `LGD_MODUL`, `LGD_PREBIN`, `LGD_REBIN`.
+- Thông tin kiểm toán: `CALCULATED_AT`.
 
-Các check constraint trong SQL hiện tại: PD từ 0 đến 1; LGD_BE và LGD_DT từ 0 đến 1.05; EL không âm. Mức trần LGD 1.05 phản ánh rule trong script được cung cấp, không thay thế việc xác nhận quy tắc regulatory hoặc approval của model.
+Các ràng buộc kiểm tra trong SQL hiện tại: PD từ 0 đến 1; LGD_BE và LGD_DT từ 0 đến 1.05; EL không âm. Mức trần LGD 1.05 phản ánh quy tắc trong script được cung cấp, không thay thế việc xác nhận quy tắc regulatory hoặc approval của model.
 
 ## 4. Dữ liệu đầu vào và grain
 
-### 4.1 PD input
+### 4.1 Dữ liệu đầu vào PD
 
 | Thuộc tính | Quy ước theo SQL hiện tại |
 |---|---|
-| Source | Hai bảng PD ở mục 2.2 |
-| Date key | `REPORTING_DATE` |
-| Account key | `ACCOUNT_ID` |
-| Customer key | `CUSTOMER_ID` |
-| Assignment attributes | `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC` |
-| PD field | `PD`, alias thành `PD_TTC` |
-| Expected range | 0 đến 1 |
-| Assignment grain | Có thể là facility hoặc customer/account theo từng nguồn; cần xác nhận không overlap |
+| Nguồn dữ liệu | Hai bảng PD ở mục 2.2 |
+| Khóa ngày | `REPORTING_DATE` |
+| Khóa account | `ACCOUNT_ID` |
+| Khóa customer | `CUSTOMER_ID` |
+| Thuộc tính assignment | `RATING`, `MODEL_TYPE`, `POOL_ID`, `POOL_NAME`, `BUCKET`, `BUCKET_DESC` |
+| Trường PD | `PD`, alias thành `PD_TTC` |
+| Khoảng giá trị kỳ vọng | 0 đến 1 |
+| Grain của assignment | Có thể là facility hoặc customer/account theo từng nguồn; cần xác nhận không overlap |
 
 PD được dùng trong luồng này với tên `PD_TTC`, theo mô tả của SQL là Basel IRB PD BASE (TTC). Việc tái sử dụng PD BASE IFRS 9 như regulatory IRB PD cần được quản trị như một internal methodology decision, không suy ra chỉ từ tên cột.
 
-### 4.2 LGD input
+### 4.2 Dữ liệu đầu vào LGD
 
-| Thuộc tính | Retail/secured/unsecured models | Corporate models |
+| Thuộc tính | Các model Retail/có bảo đảm/không có bảo đảm | Các model Corporate |
 |---|---|---|
-| Source table | `IRB_MHRR.lgd.irb_tt14_nhnn_lgd_upload` | `IFRS9_PROVISIONAL.dbo.irb_lgd_upload` |
-| Model filter | Autoloan, Consumer lending - secured/unsecured, Creditcard, Mortgage, Others, Overdraft | Corp - secured, Corp - unsecured |
-| Key | REPORTING_DATE + ACCOUNT_ID | REPORTING_DATE + ACCOUNT_ID |
-| BE field | `calibration_lgd` | `calibration_lgd` |
-| DT field | `downturn_lgd` | `LGD` |
-| Lineage fields | MODEL_NAME, MODUL, PREBIN, REBIN | MODEL_NAME, MODUL, PREBIN, REBIN |
+| Nguồn dữ liệu table | `IRB_MHRR.lgd.irb_tt14_nhnn_lgd_upload` | `IFRS9_PROVISIONAL.dbo.irb_lgd_upload` |
+| Điều kiện lọc model | Autoloan, Consumer lending - secured/unsecured, Creditcard, Mortgage, Others, Overdraft | Corp - secured, Corp - unsecured |
+| Khóa | REPORTING_DATE + ACCOUNT_ID | REPORTING_DATE + ACCOUNT_ID |
+| Trường BE | `calibration_lgd` | `calibration_lgd` |
+| Trường DT | `downturn_lgd` | `LGD` |
+| Các trường truy vết | MODEL_NAME, MODUL, PREBIN, REBIN | MODEL_NAME, MODUL, PREBIN, REBIN |
 
-Khoảng giá trị được procedure Portfolio EL kiểm tra là 0 đến 1.05 cho cả BE và DT. Dữ liệu missing hoặc invalid bị chặn trước khi insert output.
+Khoảng giá trị được procedure Portfolio EL kiểm tra là 0 đến 1.05 cho cả BE và DT. Dữ liệu bị thiếu hoặc không hợp lệ bị chặn trước khi insert output.
 
-### 4.3 Outstanding balance
+### 4.3 Dư nợ
 
 Nguồn: `[DEFAULT].dbo.ODR_CONTRACT_LEVEL_ECL`.
 
-| Field | Vai trò |
+| Trường | Vai trò |
 |---|---|
-| `PROCESS_DATE` | Join với output process date |
-| `CONTRACT_ID` | Join với `PortfolioEL_Account.ACCOUNT_ID` |
-| `OS_AMOUNT` | Cộng gộp outstanding balance trong các summary có OS |
+| `PROCESS_DATE` | Kết nối với output process date |
+| `CONTRACT_ID` | Kết nối với `PortfolioEL_Account.ACCOUNT_ID` |
+| `OS_AMOUNT` | Cộng gộp outstanding balance trong các bảng tổng hợp có OS |
 
-SQL dùng `LEFT JOIN`, do đó không có matching source row thì account vẫn nằm trong summary nhưng `OS_AMOUNT` có thể không được đóng góp. Cần kiểm soát uniqueness của `PROCESS_DATE + CONTRACT_ID`; nếu nguồn có nhiều dòng cho một contract, phép join có thể nhân bản account và làm sai `COUNT_BIG` cũng như các phép tính AVG.
+SQL dùng `LEFT JOIN`, do đó không có bản ghi tương ứng trong nguồn thì account vẫn nằm trong bảng tổng hợp nhưng `OS_AMOUNT` có thể không được đóng góp. Cần kiểm soát tính duy nhất của `PROCESS_DATE + CONTRACT_ID`; nếu nguồn có nhiều dòng cho một contract, phép join có thể nhân bản account và làm sai `COUNT_BIG` cũng như các phép tính AVG.
 
-## 5. Công thức và xử lý
+## 5. Công thức và quy trình xử lý
 
-Tại account grain:
+Tại grain account:
 
 `EL_BE = PD_TTC * LGD_BE`
 
 `EL_DT = PD_TTC * LGD_DT`
 
-Summary hiện tại sử dụng `AVG()` arithmetic mean không trọng số theo account cho PD, LGD và EL. Đây không phải portfolio-weighted EL rate. `OS_AMOUNT` được tổng hợp riêng từ bảng ODR; SQL hiện tại không sử dụng OS_AMOUNT làm weight trong AVG hoặc nhân vào EL account.
+Summary hiện tại sử dụng `AVG()` trung bình số học không trọng số giữa các account cho PD, LGD và EL. Đây không phải tỷ lệ EL bình quân gia quyền theo danh mục. `OS_AMOUNT` được tổng hợp riêng từ bảng ODR; SQL hiện tại không sử dụng OS_AMOUNT làm weight trong AVG hoặc nhân vào EL account.
 
 Procedure điều phối: `basel.usp_CalculatePortfolioEL @PROCESS_DATE`.
 
 Procedure thực hiện kiểm tra:
 
-1. PROCESS_DATE bắt buộc và phải có PD source.
-2. PD source không được có NULL/duplicate ACCOUNT_ID trong ngày.
-3. LGD source không được duplicate cho account PD tương ứng.
+1. PROCESS_DATE bắt buộc và phải có PD nguồn dữ liệu.
+2. PD nguồn dữ liệu không được có NULL/bản ghi trùng ACCOUNT_ID trong ngày.
+3. LGD nguồn dữ liệu không được bản ghi trùng cho account PD tương ứng.
 4. PD account phải có key, POOL_NAME và PD hợp lệ.
 5. LGD matched phải có BE/DT hợp lệ trong range 0–1.05.
 6. Mọi PD account phải match LGD cùng REPORTING_DATE và ACCOUNT_ID.
 7. Xóa output của process date rồi insert lại trong transaction; lỗi thì rollback.
 
-## 6. Mapping với IRB Engine staging contract
+## 6. Mapping với IRB Engine contract của staging
 
-Portfolio EL view/table ở trên là integration flow hiện có trong SQL nghiệp vụ. Các bảng `irb_stage.*` trong repository là contract tổng quát của IRB Engine; chúng chưa được chứng minh là đã load trực tiếp từ các source table Portfolio EL.
+Portfolio EL view/table ở trên là integration flow hiện có trong SQL nghiệp vụ. Các bảng `irb_stage.*` trong repository là contract tổng quát của IRB Engine; chúng chưa được chứng minh là đã load trực tiếp từ các nguồn dữ liệu table Portfolio EL.
 
-| Portfolio EL field | IRB Engine contract candidate | Lưu ý |
+| Portfolio EL trường dữ liệu | IRB Engine contract đề xuất mapping | Lưu ý |
 |---|---|---|
-| REPORTING_DATE | PROCESS_DATE | Cần thống nhất date semantics và month-end policy |
+| REPORTING_DATE | PROCESS_DATE | Cần thống nhất ý nghĩa nghiệp vụ của ngày và quy tắc chuẩn hóa về cuối tháng |
 | ACCOUNT_ID | ACCOUNT_ID / EXPOSURE_ID | Xác nhận một account tương ứng một exposure hay có nhiều facilities |
 | CUSTOMER_ID | CUSTOMER_ID | Có thể là obligor key tùy exposure class |
-| RATING | RATING_GRADE | Chuẩn hóa domain/value mapping |
-| MODEL_TYPE | MODEL_TYPE | Xác nhận taxonomy |
+| RATING | RATING_GRADE | Chuẩn hóa mapping miền giá trị |
+| MODEL_TYPE | MODEL_TYPE | Xác nhận hệ thống phân loại |
 | POOL_ID / POOL_NAME | POOL_ID / POOL_NAME | Retail pool assignment |
 | BUCKET / BUCKET_DESC | BUCKET / BUCKET_DESC | Kiểm tra chiều dài và domain |
-| PD_TTC | PD_TTC | Phải ghi rõ source, calibration basis, approval và parameter version |
-| LGD_MODEL_NAME | MODEL_NAME | Cần mapping model name và exposure class |
-| LGD_BE / LGD_DT | LGD_BE / LGD_DT | Cần quyết định lưu ở staging hay parameter snapshot |
+| PD_TTC | PD_TTC | Phải ghi rõ nguồn dữ liệu, calibration basis, approval và parameter version |
+| LGD_MODEL_NAME | MODEL_NAME | Cần mapping tên model và exposure class |
+| LGD_BE / LGD_DT | LGD_BE / LGD_DT | Cần quyết định lưu ở staging hay snapshot parameter |
 | OS_AMOUNT | OUTSTANDING_BALANCE | Xác nhận balance definition, currency và accounting basis |
 
-Không nên copy trực tiếp dữ liệu vào các bảng `irb_param.PDCalibration` hoặc `irb_param.LGDCalibration` chỉ vì cùng tên chỉ tiêu. Parameter tables yêu cầu thêm effective period, exposure class, assignment key, approval status và evidence reference. Source snapshot theo account/date nên đi vào staging trước; parameter governance và account assignment cần được phân tách.
+Không nên copy trực tiếp dữ liệu vào các bảng `irb_param.PDCalibration` hoặc `irb_param.LGDCalibration` chỉ vì cùng tên chỉ tiêu. Parameter tables yêu cầu thêm khoảng thời gian hiệu lực, exposure class, khóa assignment, trạng thái phê duyệt và tham chiếu bằng chứng. Nguồn dữ liệu snapshot theo account/date nên đi vào staging trước; parameter governance và account assignment cần được phân tách.
 
-## 7. Data quality controls và reconciliation cần bổ sung
+## 7. Các kiểm soát chất lượng dữ liệu và đối soát cần bổ sung
 
 Trước khi dùng dữ liệu trong calculation run, cần có các kiểm soát tối thiểu:
 
-- Source row count và distinct account count theo reporting date, source table, model name.
-- Duplicate check trên `REPORTING_DATE + ACCOUNT_ID` ở từng nguồn và sau khi union.
-- PD coverage: số account có PD, missing PD, PD ngoài range, distribution theo pool/rating.
-- LGD coverage: số account có LGD, missing BE/DT, invalid range, distribution theo MODEL_NAME/MODUL/PREBIN/REBIN.
-- Cross-source overlap: account trùng giữa facility PD và customer PD; account trùng giữa hai LGD sources.
-- OS coverage và uniqueness: distinct `PROCESS_DATE + CONTRACT_ID`, unmatched contracts, duplicate join candidates.
-- Reconciliation giữa PD population, LGD population, account output và summary.
-- Lưu source extract ID, load timestamp, methodology version và parameter version để tái lập kết quả.
+- Nguồn dữ liệu row count và số lượng account duy nhất theo reporting date, nguồn dữ liệu table, tên model.
+- Kiểm tra bản ghi trùng trên `REPORTING_DATE + ACCOUNT_ID` ở từng nguồn và sau khi union.
+- Mức độ bao phủ PD: số account có PD, bị thiếu PD, PD ngoài range, distribution theo pool/rating.
+- Mức độ bao phủ LGD: số account có LGD, bị thiếu BE/DT, không hợp lệ range, distribution theo MODEL_NAME/MODUL/PREBIN/REBIN.
+- Cross-nguồn dữ liệu overlap: account trùng giữa facility PD và customer PD; account trùng giữa hai LGD nguồn dữ liệus.
+- OS coverage và tính duy nhất: distinct `PROCESS_DATE + CONTRACT_ID`, unmatched contracts, bản ghi trùng join đề xuất mappings.
+- Đối soát giữa PD population, LGD population, account output và bảng tổng hợp.
+- Lưu nguồn dữ liệu extract ID, thời điểm nạp dữ liệu, methodology version và parameter version để tái lập kết quả.
 
-## 8. Các điểm cần xác nhận từ database owner
+## 8. Các điểm cần xác nhận từ đơn vị quản trị database
 
 SQL hiện có không cung cấp đủ thông tin để kết luận các nội dung sau:
 
-1. Database triển khai thực tế và schema owner của từng source object.
-2. Data type, nullability, primary key/index và row-level grain thực tế của các source tables.
-3. `PD` ở hai source đã cùng semantics, cùng calibration vintage và cùng approval chưa.
-4. Thứ tự ưu tiên khi một account xuất hiện đồng thời trong hai PD sources.
-5. Corporate `LGD` field từ `irb_lgd_upload` có cùng định nghĩa với Retail downturn LGD hay không.
+1. Database triển khai thực tế và schema owner của từng nguồn dữ liệu object.
+2. Kiểu dữ liệu, khả năng nhận giá trị NULL, primary key/index và row-level grain thực tế của các nguồn dữ liệu tables.
+3. `PD` ở hai nguồn dữ liệu đã cùng ý nghĩa nghiệp vụ, cùng kỳ calibration và cùng approval chưa.
+4. Thứ tự ưu tiên khi một account xuất hiện đồng thời trong hai PD nguồn dữ liệus.
+5. Corporate `LGD` trường dữ liệu từ `irb_lgd_upload` có cùng định nghĩa với Retail downturn LGD hay không.
 6. OS_AMOUNT là balance nào, currency nào, và có đúng một record trên contract/date hay không.
-7. Quy tắc xử lý account default và rating NULL. Hai view ExclDefault trong SQL hiện có điều kiện lọc khác nhau: account view không giữ NULL rating, summary view giữ NULL rating.
-8. Summary arithmetic mean có đúng mục tiêu phân tích hay cần thêm exposure-weighted metrics.
+7. Quy tắc xử lý account default và rating NULL. Hai view ExclDefault trong SQL hiện có điều kiện lọc khác nhau: view ở cấp account không giữ NULL rating, bảng tổng hợp view giữ NULL rating.
+8. Summary arithmetic mean có đúng mục tiêu phân tích hay cần thêm chỉ tiêu bình quân gia quyền theo exposure.
 
 ## 9. Script tham chiếu
 
 - IRB Engine schemas: `database/reference/001_schema.sql`
-- Exposure/PD/LGD staging contract: `database/staging/002_input_contract.sql`
+- Exposure/PD/LGD contract của staging: `database/staging/002_input_contract.sql`
 - Off-balance input: `database/staging/003_off_balance_input.sql`
 - PD/LGD parameter contracts: `database/parameters/003_parameter_contract.sql`
 - CCF mapping: `database/parameters/004_ccf_mapping.sql`
-- Portfolio EL source SQL: SQL do project owner cung cấp trong phiên làm việc; cần lưu script triển khai chính thức vào repository khi được xác nhận.
+- Portfolio EL nguồn dữ liệu SQL: SQL do project owner cung cấp trong phiên làm việc; cần lưu script triển khai chính thức vào repository khi được xác nhận.
 
