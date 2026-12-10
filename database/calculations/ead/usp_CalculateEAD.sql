@@ -181,7 +181,7 @@ BEGIN
             LEFT JOIN irb_param.CCFMapping AS c
                 ON c.PARAMETER_VERSION = @PARAMETER_VERSION
                AND c.PRODUCT_TYPE = o.PRODUCT_TYPE
-               AND c.ERA_CONTRACT_TYPE = o.ERA_CONTRACT_TYPE
+               AND c.PRODUCT_CODE = o.PRODUCT_CODE
                AND c.APPROVAL_STATUS = 'APPROVED'
             WHERE o.RUN_ID = @RUN_ID
               AND
@@ -209,13 +209,22 @@ BEGIN
         OFF_BALANCE_CONTRACT_COUNT
     )
     SELECT
-        LTRIM(RTRIM(ACCOUNT_ID)),
-        TRY_CONVERT(decimal(28,4), SUM(NOMINAL_AMOUNT)),
-        TRY_CONVERT(decimal(28,4), SUM(CREDIT_EQUIVALENT_AMOUNT)),
+        LTRIM(RTRIM(o.ACCOUNT_ID)),
+        TRY_CONVERT(decimal(28,4), SUM(o.NOMINAL_AMOUNT)),
+        TRY_CONVERT
+        (
+            decimal(28,4),
+            SUM(CONVERT(decimal(19,4), ROUND(o.NOMINAL_AMOUNT * c.CCF, 4)))
+        ),
         COUNT_BIG(*)
-    FROM irb_stage.OffBalanceInput
-    WHERE RUN_ID = @RUN_ID
-    GROUP BY LTRIM(RTRIM(ACCOUNT_ID));
+    FROM irb_stage.OffBalanceInput AS o
+    INNER JOIN irb_param.CCFMapping AS c
+        ON c.PARAMETER_VERSION = @PARAMETER_VERSION
+       AND c.PRODUCT_TYPE = o.PRODUCT_TYPE
+       AND c.PRODUCT_CODE = o.PRODUCT_CODE
+       AND c.APPROVAL_STATUS = 'APPROVED'
+    WHERE o.RUN_ID = @RUN_ID
+    GROUP BY LTRIM(RTRIM(o.ACCOUNT_ID));
 
     IF EXISTS
     (
