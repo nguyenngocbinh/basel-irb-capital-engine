@@ -102,6 +102,16 @@ BEGIN
     IF EXISTS
     (
         SELECT 1
+        FROM irb_stage.Exposure
+        WHERE RUN_ID = @RUN_ID
+          AND PROCESS_DATE <> @PROCESS_DATE
+    )
+        THROW 52212, 'Staged Exposure PROCESS_DATE does not match EngineRun.', 1;
+
+
+    IF EXISTS
+    (
+        SELECT 1
         FROM irb_stage.Exposure AS e
         LEFT JOIN #CustomerDefaultSource AS d
             ON d.CUSTOMER_ID = LTRIM(RTRIM(e.CUSTOMER_ID))
