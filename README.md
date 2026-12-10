@@ -48,6 +48,7 @@ config/              Cấu hình mẫu độc lập với môi trường
 - Danh mục schema, view và dữ liệu đầu vào: [Schema, view và dữ liệu đầu vào](docs/data-dictionary/schema-view-inputs.md).
 - Các schema của Engine: `irb_ref`, `irb_stage`, `irb_param`, `irb_calc`, `irb_control`.
 - Luồng staging và tính toán Vasicek theo `RUN_ID`: [Run-based Vasicek pipeline](docs/methodology/run-based-vasicek-pipeline.md).
+- Nền tảng tính toán EAD: [EAD calculation foundation](docs/methodology/ead-calculation-foundation.md).
 - Luồng tích hợp Portfolio EL hiện tham chiếu đến các database nguồn bên ngoài. Các object nguồn được mô tả riêng với object do repo quản lý; xem tài liệu danh mục để biết data lineage và các metadata cần xác minh.
 
 ## Giới hạn triển khai giai đoạn đầu
