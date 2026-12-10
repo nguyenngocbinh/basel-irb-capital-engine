@@ -15,7 +15,7 @@ BEGIN
         @CUSTOMER_COUNT bigint,
         @EXPOSURE_COUNT bigint,
         @UPDATED_EXPOSURE_COUNT bigint,
-        @SOURCE_OBJECT nvarchar(256) = N'[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]';
+        @SOURCE_OBJECT nvarchar(256) = N'irb_stage.vw_CustomerDefaultSource';
 
     IF @RUN_ID IS NULL
         THROW 52201, 'RUN_ID is required.', 1;
@@ -33,6 +33,9 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.Exposure', N'U') IS NULL
         THROW 52204, 'Exposure staging table is missing.', 1;
 
+    IF OBJECT_ID(N'irb_stage.vw_CustomerDefaultSource', N'V') IS NULL
+        THROW 52213, 'Customer default source view is missing.', 1;
+
     CREATE TABLE #CustomerDefaultSource
     (
         CUSTOMER_ID       varchar(100) NOT NULL,
@@ -43,7 +46,7 @@ BEGIN
     IF EXISTS
     (
         SELECT 1
-        FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
+        FROM irb_stage.vw_CustomerDefaultSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND
@@ -51,18 +54,14 @@ BEGIN
               CUSTOMER_ID IS NULL
               OR NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))), '') IS NULL
               OR LEN(CONVERT(varchar(max), CUSTOMER_ID)) > 100
-              OR TRY_CONVERT(float, CURRENT_GB) IS NULL
-              OR TRY_CONVERT(float, CURRENT_GB) NOT IN (0, 1)
-              OR TRY_CONVERT(float, DEFAULT_FLAG) IS NULL
-              OR TRY_CONVERT(float, DEFAULT_FLAG) NOT IN (0, 1)
           )
     )
-        THROW 52205, 'Customer default source contains missing identifiers or flags outside the 0/1 domain.', 1;
+        THROW 52205, 'Customer default source contains missing or invalid customer identifiers.', 1;
 
     IF EXISTS
     (
         SELECT 1
-        FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
+        FROM irb_stage.vw_CustomerDefaultSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID)))
@@ -78,9 +77,9 @@ BEGIN
     )
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))),
-        CONVERT(bit, TRY_CONVERT(float, CURRENT_GB)),
-        CONVERT(bit, TRY_CONVERT(float, DEFAULT_FLAG))
-    FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
+        CONVERT(bit, CURRENT_GB),
+        CONVERT(bit, DEFAULT_FLAG)
+    FROM irb_stage.vw_CustomerDefaultSource
     WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
 

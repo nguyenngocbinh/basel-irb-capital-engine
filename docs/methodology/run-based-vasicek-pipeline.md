@@ -8,7 +8,7 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 
 1. Tạo bản ghi `irb_control.EngineRun` với `PROCESS_DATE`, `METHODOLOGY_VERSION` và `PARAMETER_VERSION`.
 2. Nạp `irb_stage.Exposure`.
-3. Chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để lấy `CURRENT_GB` và `DEFAULT_FLAG` từ `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`.
+3. Cài đặt `irb_stage.vw_CustomerDefaultSource` và chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID`. View chỉ lấy các bản ghi có `CURRENT_GB` và `DEFAULT_FLAG` thuộc miền `{0, 1}`; loader vẫn kiểm tra định danh khách hàng, trùng `PROCESS_DATE + CUSTOMER_ID` và khả năng mapping với Exposure.
 4. Chạy `irb_stage.usp_LoadPortfolioELInputs @RUN_ID` để nạp PD/LGD từ hai view Portfolio EL vào `irb_stage.PDInput` và `irb_stage.LGDInput`.
 5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
 6. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
