@@ -223,13 +223,13 @@ BEGIN
           AND
           (
               (INPUT_NAME = 'PD_INPUT'
-               AND (ROW_COUNT <> @PD_COUNT OR DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT))
+               AND (ROW_COUNT <> @PD_COUNT OR ISNULL(DISTINCT_EXPOSURE_COUNT, -1) <> @EXPOSURE_COUNT))
               OR
               (INPUT_NAME = 'LGD_INPUT'
-               AND (ROW_COUNT <> @LGD_COUNT OR DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT))
+               AND (ROW_COUNT <> @LGD_COUNT OR ISNULL(DISTINCT_EXPOSURE_COUNT, -1) <> @EXPOSURE_COUNT))
               OR
               (INPUT_NAME = 'CUSTOMER_DEFAULT'
-               AND DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT)
+               AND ISNULL(DISTINCT_EXPOSURE_COUNT, -1) <> @EXPOSURE_COUNT)
           )
     )
         THROW 52618, 'Run input manifest counts do not reconcile to the staged snapshot.', 1;
