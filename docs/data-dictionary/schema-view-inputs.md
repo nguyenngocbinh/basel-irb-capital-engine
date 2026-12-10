@@ -18,7 +18,7 @@ Script `database/reference/001_schema.sql` khởi tạo các schema sau:
 | Schema | Vai trò | Nhóm object hiện có |
 |---|---|---|
 | `irb_ref` | Regulatory/reference data | Schema đã tạo; chưa có reference table trong script hiện tại |
-| `irb_stage` | Input landing và chuẩn hóa | `Exposure`, `PDInput`, `LGDInput`, `OffBalanceInput` |
+| `irb_stage` | Tiếp nhận và chuẩn hóa input snapshot | `Exposure`, `PDInput`, `LGDInput`, `CustomerDefault`, `OffBalanceInput` |
 | `irb_param` | Parameter và mapping có version | `PDCalibration`, `LGDCalibration`, `CCFMapping` |
 | `irb_calc` | Calculation outputs | Schema đã tạo; calculation objects được bổ sung theo từng module |
 | `irb_control` | Run control và data quality | `EngineRun`, `ValidationIssue` |
@@ -189,6 +189,28 @@ Portfolio EL view/table ở trên là integration flow hiện có trong SQL nghi
 | OS_AMOUNT | OUTSTANDING_BALANCE | Xác nhận balance definition, currency và accounting basis |
 
 Không nên copy trực tiếp dữ liệu vào các bảng `irb_param.PDCalibration` hoặc `irb_param.LGDCalibration` chỉ vì cùng tên chỉ tiêu. Parameter tables yêu cầu thêm khoảng thời gian hiệu lực, exposure class, khóa assignment, trạng thái phê duyệt và tham chiếu bằng chứng. Nguồn dữ liệu snapshot theo account/date nên đi vào staging trước; parameter governance và account assignment cần được phân tách.
+
+
+### 6.1 Luồng staging theo RUN_ID
+
+| Object | Grain | Vai trò |
+|---|---|---|
+| `irb_stage.Exposure` | RUN_ID + EXPOSURE_ID | Exposure snapshot, phân loại exposure và trạng thái default hiện tại |
+| `irb_stage.CustomerDefault` | RUN_ID + CUSTOMER_ID | Lưu `CURRENT_GB` và `DEFAULT_FLAG` 12 tháng từ nguồn DEFAULT |
+| `irb_stage.PDInput` | RUN_ID + EXPOSURE_ID | PD BASE/TTC và thuộc tính assignment từ Portfolio EL |
+| `irb_stage.LGDInput` | RUN_ID + EXPOSURE_ID | LGD BE/DT và metadata model từ Portfolio EL |
+
+Các loader tương ứng:
+
+- `irb_stage.usp_LoadCustomerDefault @RUN_ID`: nạp customer-level default snapshot và cập nhật `Exposure.DEFAULT_FLAG`.
+- `irb_stage.usp_LoadPortfolioELInputs @RUN_ID`: nạp PD/LGD từ `basel.vw_PortfolioEL_IRB_PD` và `basel.vw_PortfolioEL_IRB_LGD`.
+- `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`: tính toán từ staging snapshot và ghi kết quả vào `irb_calc.VasicekRiskAnalytics`.
+
+Adapter Portfolio EL hiện kiểm soát quan hệ một-một giữa `ACCOUNT_ID` và `EXPOSURE_ID` trong cùng run. Nếu source account có nhiều exposure, cần bổ sung contract mapping ở grain facility trước khi sử dụng loader này.
+
+### 6.2 LGD input range
+
+Staging `irb_stage.LGDInput` cho phép `LGD_BE` và `LGD_DT` trong khoảng [0, 1.05], đồng bộ với range được chấp nhận ở Portfolio EL source. Giá trị này chỉ mô tả contract của source measure; không đồng nghĩa LGD vượt 1.00 đã được phê duyệt là Regulatory LGD.
 
 ## 7. Các kiểm soát chất lượng dữ liệu và đối soát cần bổ sung
 
