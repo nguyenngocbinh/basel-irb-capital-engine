@@ -55,3 +55,44 @@ IF NOT EXISTS
     THROW 52808, 'EAD calculation must accept @RUN_ID bigint.', 1;
 
 PRINT 'PASS: EAD calculation contract is available.';
+
+IF COL_LENGTH(N'irb_param.CCFMapping', N'PRODUCT_CODE') IS NULL
+    THROW 52809, 'CCFMapping.PRODUCT_CODE is missing.', 1;
+
+IF COL_LENGTH(N'irb_stage.OffBalanceInput', N'PRODUCT_CODE') IS NULL
+    THROW 52810, 'OffBalanceInput.PRODUCT_CODE is missing.', 1;
+
+IF COL_LENGTH(N'irb_param.CCFMapping', N'ERA_CONTRACT_TYPE') IS NOT NULL
+    THROW 52811, 'CCFMapping must use PRODUCT_CODE instead of ERA_CONTRACT_TYPE.', 1;
+
+IF COL_LENGTH(N'irb_stage.OffBalanceInput', N'ERA_CONTRACT_TYPE') IS NOT NULL
+    THROW 52812, 'OffBalanceInput must use PRODUCT_CODE instead of ERA_CONTRACT_TYPE.', 1;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.key_constraints AS kc
+    INNER JOIN sys.index_columns AS ic
+        ON ic.object_id = kc.parent_object_id
+       AND ic.index_id = kc.unique_index_id
+    INNER JOIN sys.columns AS c
+        ON c.object_id = ic.object_id
+       AND c.column_id = ic.column_id
+    WHERE kc.parent_object_id = OBJECT_ID(N'irb_param.CCFMapping')
+      AND kc.name = N'PK_CCFMapping'
+      AND c.name = N'PRODUCT_CODE'
+)
+    THROW 52813, 'CCFMapping primary key must include PRODUCT_CODE.', 1;
+
+PRINT 'PASS: CCF mapping uses PRODUCT_TYPE + PRODUCT_CODE.';
+
+DECLARE @EAD_DEFINITION nvarchar(max) =
+    OBJECT_DEFINITION(OBJECT_ID(N'irb_calc.usp_CalculateEAD'));
+
+IF @EAD_DEFINITION IS NULL
+   OR @EAD_DEFINITION NOT LIKE N'%c.PRODUCT_CODE = o.PRODUCT_CODE%'
+   OR @EAD_DEFINITION NOT LIKE N'%o.NOMINAL_AMOUNT * c.CCF%'
+   OR @EAD_DEFINITION LIKE N'%ERA_CONTRACT_TYPE%'
+    THROW 52814, 'EAD calculation must derive off-balance CCF from approved PRODUCT_CODE mapping.', 1;
+
+PRINT 'PASS: EAD calculation resolves CCF by PRODUCT_TYPE + PRODUCT_CODE.';

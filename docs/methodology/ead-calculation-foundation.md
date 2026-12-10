@@ -27,10 +27,11 @@ Các off-balance contract được tổng hợp theo `RUN_ID + ACCOUNT_ID`, sau 
 Mỗi off-balance record phải thỏa mãn:
 
 - `PARAMETER_VERSION` bằng `EngineRun.PARAMETER_VERSION`.
-- Có đúng một mapping tương ứng `PRODUCT_TYPE + ERA_CONTRACT_TYPE`.
+- Tra cứu đúng mapping theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`.
 - Mapping ở trạng thái `APPROVED`.
-- `OffBalanceInput.CCF` bằng CCF đã được phê duyệt.
-- `CREDIT_EQUIVALENT_AMOUNT` bằng `ROUND(NOMINAL_AMOUNT × CCF, 4)`.
+- `OffBalanceInput.CCF` phải bằng CCF đã được phê duyệt.
+- `CREDIT_EQUIVALENT_AMOUNT` phải bằng `ROUND(NOMINAL_AMOUNT × CCF, 4)`.
+- Calculation join trực tiếp `irb_param.CCFMapping` theo `PRODUCT_TYPE + PRODUCT_CODE` và dùng CCF đã phê duyệt để tính lại credit equivalent; không dùng CCF staging làm nguồn tính toán.
 
 Nếu run có off-balance records, cần có `RunParameterManifest.PARAMETER_TYPE = 'CCF_MAPPING'`, cùng parameter version, trạng thái `APPROVED` và số lượng mapping khớp với `irb_param.CCFMapping`.
 
@@ -61,9 +62,10 @@ Triển khai theo thứ tự:
 1. `database/staging/003_off_balance_input.sql`
 2. `database/staging/008_off_balance_currency.sql`
 3. `database/parameters/004_ccf_mapping.sql`
-4. `database/controls/007_ead_result.sql`
-5. `database/calculations/ead/usp_CalculateEAD.sql`
-6. `tests/sql/ead/01_test_ead_contract.sql`
+4. `database/staging/009_off_balance_product_code.sql` (chỉ áp dụng khi nâng cấp database cũ đang dùng `ERA_CONTRACT_TYPE`)
+5. `database/controls/007_ead_result.sql`
+6. `database/calculations/ead/usp_CalculateEAD.sql`
+7. `tests/sql/ead/01_test_ead_contract.sql`
 
 Ví dụ:
 
