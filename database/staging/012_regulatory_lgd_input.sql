@@ -26,7 +26,7 @@ BEGIN
         CONSTRAINT FK_RegulatoryLGDInput_EngineRun
             FOREIGN KEY (RUN_ID) REFERENCES irb_control.EngineRun(RUN_ID),
         CONSTRAINT CK_RegulatoryLGDInput_LGD
-            CHECK (LGD_REGULATORY >= 0 AND LGD_REGULATORY <= 1)
+            CHECK (LGD_REGULATORY >= 0 AND LGD_REGULATORY <= 1.05)
     );
 END;
 GO

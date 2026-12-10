@@ -78,12 +78,13 @@ Các script có thể chứa `GO`; cần chạy bằng client hiểu batch separ
 
 Các file dưới đây là migration/điều chỉnh cho database đã tồn tại ở phiên bản cũ, không phải bước DDL bắt buộc cho database mới:
 
-- `database/staging/007_lgd_input_range_1_05.sql`: cập nhật CHECK constraint LGD của staging trên database cũ. DDL mới trong `002_input_contract.sql` đã khai báo range [0, 1.05].
-- `database/staging/008_off_balance_currency.sql` và `009_off_balance_product_code.sql`: migration cấu trúc off-balance cũ. DDL hiện tại trong `003_off_balance_input.sql` đã có `CURRENCY_CODE` và `PRODUCT_CODE`.
+- `database/migrations/007_lgd_input_range_1_05.sql`: cập nhật CHECK constraint LGD của staging trên database cũ. DDL mới trong `database/staging/002_input_contract.sql` đã khai báo range [0, 1.05].
+- `database/migrations/008_off_balance_currency.sql` và `database/migrations/009_off_balance_product_code.sql`: migration cấu trúc off-balance cũ. DDL hiện tại trong `database/staging/003_off_balance_input.sql` đã có `CURRENCY_CODE` và `PRODUCT_CODE`.
 - `database/migrations/013_vasicek_ead_integration.sql`: chỉ áp dụng cho database đã có Vasicek table theo contract cũ, chưa có EAD integration.
 - `database/migrations/014_lgd_calibration_ceiling_1_05.sql`: áp dụng cho database hiện hữu có `irb_param.LGDCalibration` nhưng constraint LGD chưa cho phép giá trị tối đa 1.05.
+- `database/migrations/015_parameter_contract_lgd_range.sql`: loại bỏ cột PD floor trùng lặp khỏi `PDCalibration` (chỉ khi không còn dữ liệu) và đồng bộ range `RegulatoryLGDInput` lên [0, 1.05].
 
-Không chạy migration chỉ dựa trên số thứ tự. Kiểm tra object, column và constraint hiện hữu trước; sao lưu database và đánh giá dữ liệu bị ảnh hưởng trước khi thực thi. Migration 014 chỉ thay CHECK constraint, không tự sửa/cap dữ liệu hiện có.
+Toàn bộ script migration được quản lý tập trung trong `database/migrations/`; thư mục `staging/` và `parameters/` chỉ chứa DDL khởi tạo hoặc object runtime, không đặt migration tại đây. Không chạy migration chỉ dựa trên số thứ tự. Kiểm tra object, column và constraint hiện hữu trước; sao lưu database và đánh giá dữ liệu bị ảnh hưởng trước khi thực thi. Migration 014 chỉ thay CHECK constraint, không tự sửa/cap dữ liệu hiện có.
 
 ### 3.3 Kiểm tra sau cài đặt
 

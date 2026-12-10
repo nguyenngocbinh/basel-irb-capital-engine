@@ -35,4 +35,17 @@ IF NOT EXISTS
 )
     THROW 52654, 'LGD_REGULATORY constraint must allow values up to 1.05.', 1;
 
-PRINT 'PASS: LGDCalibration constraints allow LGD values up to 1.05.';
+IF OBJECT_ID(N'irb_stage.RegulatoryLGDInput', N'U') IS NULL
+    THROW 52655, 'RegulatoryLGDInput table is missing.', 1;
+
+IF NOT EXISTS
+(
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID(N'irb_stage.RegulatoryLGDInput')
+      AND name = N'CK_RegulatoryLGDInput_LGD'
+      AND definition LIKE N'%1.05%'
+)
+    THROW 52656, 'RegulatoryLGDInput constraint must allow values up to 1.05.', 1;
+
+PRINT 'PASS: LGD calibration and staging constraints allow LGD values up to 1.05.';

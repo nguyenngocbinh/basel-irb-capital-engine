@@ -2,9 +2,9 @@
 
 ## Giới hạn giá trị LGD
 
-Các trường `LGD_BE`, `LGD_DT` và `LGD_REGULATORY` trong `irb_param.LGDCalibration` chấp nhận miền giá trị từ 0 đến 1.05. Giá trị 1.05 được giữ nguyên theo calibration input; không tự động cap về 1.00 trong parameter table.
+Các trường `LGD_BE`, `LGD_DT` và `LGD_REGULATORY` trong `irb_param.LGDCalibration`, cùng `irb_stage.RegulatoryLGDInput.LGD_REGULATORY`, chấp nhận miền dữ liệu từ 0 đến 1.05. Giá trị 1.05 được giữ nguyên theo calibration/input; không tự động cap về 1.00.
 
-Giới hạn này là kiểm soát miền dữ liệu, không thay thế phê duyệt phương pháp luận hoặc xác nhận Regulatory LGD. Các downstream calculation và validation phải giữ nhất quán giới hạn 1.05 đối với LGD source values.
+Giới hạn 1.05 là data contract của Engine, không phải kết luận rằng mọi phương pháp hoặc quy định Basel/NHNN đều cho phép Regulatory LGD lớn hơn 1.00. Việc sử dụng giá trị thực tế phải có cơ sở phương pháp luận, quy định áp dụng, approval và evidence tương ứng. Không tự động nâng giá trị hoặc cap dữ liệu để vượt qua validation.
 
 ## 1. Mục tiêu
 
@@ -67,7 +67,6 @@ Các nội dung sau cần methodology và nguồn dữ liệu được xác nh�
 - Regulatory LGD floor hoặc các treatment riêng cho từng loại exposure.
 
 Do đó, các bảng trong giai đoạn này là staging/validation foundation, chưa phải collateral recognition engine hoặc regulatory LGD calculation engine.
-
 
 ## 6. Thứ tự triển khai
 

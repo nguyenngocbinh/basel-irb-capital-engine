@@ -7,7 +7,6 @@ CREATE TABLE irb_param.PDCalibration
     ASSIGNMENT_LEVEL       varchar(20) NOT NULL,
     ASSIGNMENT_KEY         varchar(100) NOT NULL,
     PD_RAW                 decimal(19,12) NOT NULL,
-    PD_FLOOR               decimal(19,12) NULL,
     PD_REGULATORY          decimal(19,12) NULL,
     CALIBRATION_BASIS      varchar(30) NOT NULL,
     APPROVAL_STATUS        varchar(20) NOT NULL,
@@ -15,7 +14,6 @@ CREATE TABLE irb_param.PDCalibration
     CONSTRAINT PK_PDCalibration PRIMARY KEY
         (PARAMETER_VERSION, EFFECTIVE_FROM, EXPOSURE_CLASS, ASSIGNMENT_LEVEL, ASSIGNMENT_KEY),
     CONSTRAINT CK_PDCalibration_Raw CHECK (PD_RAW >= 0 AND PD_RAW <= 1),
-    CONSTRAINT CK_PDCalibration_Floor CHECK (PD_FLOOR IS NULL OR (PD_FLOOR >= 0 AND PD_FLOOR <= 1)),
     CONSTRAINT CK_PDCalibration_Regulatory CHECK (PD_REGULATORY IS NULL OR (PD_REGULATORY >= 0 AND PD_REGULATORY <= 1))
 );
 GO
