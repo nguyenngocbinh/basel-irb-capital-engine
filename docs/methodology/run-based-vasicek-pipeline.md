@@ -13,7 +13,7 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader chỉ lấy LGD có `ACCOUNT_ID` thuộc population `PDInput` của cùng run; LGD account ngoài PD được loại khỏi staging theo quy tắc population đã xác nhận. Các account PD không có LGD vẫn được giữ lại trong PD population để validator phát hiện thiếu LGD.
 6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát population PD, Exposure và LGD.
 7. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
-8. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
+8. Chạy `irb_stage.usp_LoadOffBalanceInput @RUN_ID` để lấy `MODUL = 'lc_bl'` từ `irb_stage.vw_ExposureSource`, nạp `OffBalanceInput` và ghi manifest, kể cả khi population bằng 0.
 9. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
 10. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
 11. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
@@ -116,3 +116,11 @@ EXEC basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID = 1;
 ```
 
 Trước khi chạy calculation, cần bảo đảm Exposure, PDInput, LGDInput, CustomerDefault, PD floor, OffBalanceInput, các input manifests và parameter manifests đã được nạp/kiểm soát đầy đủ. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` sau khi ghi `OFF_BALANCE_INPUT` manifest và trước EAD.
+
+
+## 9. Off-balance từ LC_BL
+
+Nguồn `irb_stage.vw_ExposureSource` được chia theo `MODUL`: các record khác `lc_bl` đi vào on-balance Exposure và PD population; record `lc_bl` đi vào `irb_stage.OffBalanceInput`. `OS_AMOUNT` của LC_BL được xem là nominal amount trước CCF theo xác nhận nghiệp vụ.
+
+Chạy `irb_stage.usp_LoadOffBalanceInput @RUN_ID` sau khi Exposure đã được nạp. Procedure resolve CCF bằng `PRODUCT_CODE` và parameter version của run, chỉ chấp nhận mapping đã APPROVED và chỉ tiếp tục khi mỗi source record khớp đúng một mapping. Currency được đặt VND theo contract hiện tại của Exposure. LC_BL account phải ghép được với một Exposure cùng RUN_ID; không tự tạo Exposure độc lập cho LC_BL. Nếu nguồn có nhiều hợp đồng LC_BL trên một account, cần bổ sung contract-level source key trước khi mở rộng loader.
+
