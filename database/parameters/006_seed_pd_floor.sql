@@ -1,0 +1,134 @@
+SET NOCOUNT ON;
+SET XACT_ABORT ON;
+
+DECLARE
+    @PARAMETER_VERSION varchar(30) = 'INITIAL',
+    @EFFECTIVE_FROM date = NULL,
+    @EFFECTIVE_TO date = NULL;
+
+IF OBJECT_ID(N'irb_param.PDFloor', N'U') IS NULL
+    THROW 52801, 'irb_param.PDFloor does not exist. Run database/parameters/005_pd_floor.sql first.', 1;
+
+IF NULLIF(LTRIM(RTRIM(@PARAMETER_VERSION)), '') IS NULL
+    THROW 52802, 'PARAMETER_VERSION must be provided.', 1;
+
+IF @EFFECTIVE_FROM IS NULL
+    THROW 52803, 'Set @EFFECTIVE_FROM to the approved effective date before running this seed script.', 1;
+
+IF @EFFECTIVE_TO IS NOT NULL AND @EFFECTIVE_TO < @EFFECTIVE_FROM
+    THROW 52804, 'EFFECTIVE_TO cannot be earlier than EFFECTIVE_FROM.', 1;
+
+DECLARE @Seed TABLE
+(
+    EXPOSURE_CLASS varchar(30) NOT NULL,
+    EXPOSURE_SUBCLASS varchar(50) NOT NULL,
+    PD_FLOOR decimal(19,12) NOT NULL,
+    PRIMARY KEY (EXPOSURE_CLASS, EXPOSURE_SUBCLASS)
+);
+
+INSERT INTO @Seed (EXPOSURE_CLASS, EXPOSURE_SUBCLASS, PD_FLOOR)
+VALUES
+    ('CORPORATE',     'CORP_LARGE_LOAN',       0.0005),
+    ('CORPORATE',     'CORP_MEDIUM_LOAN',      0.0005),
+    ('CORPORATE',     'CORP_SMALL_LOAN',       0.0005),
+    ('HOME_MORTGAGE', 'RETAIL_LN_MORTGAGE',    0.0005),
+    ('OTHER_RETAIL',  'RETAIL_LN_AUTO',        0.0005),
+    ('OTHER_RETAIL',  'RETAIL_LN_CONS_SEC',    0.0005),
+    ('OTHER_RETAIL',  'RETAIL_LN_CONS_UNSEC',  0.0005),
+    ('OTHER_RETAIL',  'RETAIL_LN_OTHERS',      0.0005),
+    ('QRRE',          'RETAIL_CARD',           0.0010),
+    ('QRRE',          'RETAIL_OVERDRAFT',      0.0010);
+
+IF EXISTS
+(
+    SELECT 1
+    FROM @Seed
+    WHERE PD_FLOOR <= 0 OR PD_FLOOR >= 1
+)
+    THROW 52805, 'Seed PD_FLOOR values must be greater than 0 and less than 1.', 1;
+
+BEGIN TRY
+    BEGIN TRANSACTION;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @Seed AS s
+        INNER JOIN irb_param.PDFloor AS t
+            ON t.PARAMETER_VERSION = @PARAMETER_VERSION
+           AND t.EXPOSURE_CLASS = s.EXPOSURE_CLASS
+           AND t.EXPOSURE_SUBCLASS = s.EXPOSURE_SUBCLASS
+           AND t.EFFECTIVE_FROM = @EFFECTIVE_FROM
+        WHERE t.PD_FLOOR <> s.PD_FLOOR
+           OR ISNULL(t.EFFECTIVE_TO, CONVERT(date, '99991231')) <>
+              ISNULL(@EFFECTIVE_TO, CONVERT(date, '99991231'))
+    )
+        THROW 52806, 'Existing PD Floor rows conflict with the seed values. Reconcile them explicitly; the seed will not overwrite approved parameters.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
+        FROM @Seed AS s
+        INNER JOIN irb_param.PDFloor AS t
+            ON t.PARAMETER_VERSION = @PARAMETER_VERSION
+           AND t.EXPOSURE_CLASS = s.EXPOSURE_CLASS
+           AND t.EXPOSURE_SUBCLASS = s.EXPOSURE_SUBCLASS
+           AND t.EFFECTIVE_FROM <> @EFFECTIVE_FROM
+           AND t.EFFECTIVE_FROM <= ISNULL(@EFFECTIVE_TO, CONVERT(date, '99991231'))
+           AND ISNULL(t.EFFECTIVE_TO, CONVERT(date, '99991231')) >= @EFFECTIVE_FROM
+    )
+        THROW 52807, 'An existing PD Floor effective period overlaps the requested seed period.', 1;
+
+    INSERT INTO irb_param.PDFloor
+    (
+        PARAMETER_VERSION,
+        EXPOSURE_CLASS,
+        EXPOSURE_SUBCLASS,
+        PD_FLOOR,
+        EFFECTIVE_FROM,
+        EFFECTIVE_TO,
+        APPROVAL_STATUS,
+        SOURCE_REFERENCE
+    )
+    SELECT
+        @PARAMETER_VERSION,
+        s.EXPOSURE_CLASS,
+        s.EXPOSURE_SUBCLASS,
+        s.PD_FLOOR,
+        @EFFECTIVE_FROM,
+        @EFFECTIVE_TO,
+        'PENDING_VALIDATION',
+        NULL
+    FROM @Seed AS s
+    WHERE NOT EXISTS
+    (
+        SELECT 1
+        FROM irb_param.PDFloor AS t
+        WHERE t.PARAMETER_VERSION = @PARAMETER_VERSION
+          AND t.EXPOSURE_CLASS = s.EXPOSURE_CLASS
+          AND t.EXPOSURE_SUBCLASS = s.EXPOSURE_SUBCLASS
+          AND t.EFFECTIVE_FROM = @EFFECTIVE_FROM
+    );
+
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0
+        ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
+
+SELECT
+    PARAMETER_VERSION,
+    EXPOSURE_CLASS,
+    EXPOSURE_SUBCLASS,
+    PD_FLOOR,
+    EFFECTIVE_FROM,
+    EFFECTIVE_TO,
+    APPROVAL_STATUS,
+    SOURCE_REFERENCE
+FROM irb_param.PDFloor
+WHERE PARAMETER_VERSION = @PARAMETER_VERSION
+  AND EFFECTIVE_FROM <= ISNULL(@EFFECTIVE_TO, CONVERT(date, '99991231'))
+  AND ISNULL(EFFECTIVE_TO, CONVERT(date, '99991231')) >= @EFFECTIVE_FROM
+ORDER BY EXPOSURE_CLASS, EXPOSURE_SUBCLASS, EFFECTIVE_FROM;
