@@ -53,12 +53,12 @@ BEGIN
         THROW 52435, 'LGD source contains NULL account identifiers or values exceeding staging column lengths.', 1;
 
     SELECT
-        LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
-        CONVERT(varchar(100), MODEL_NAME) AS MODEL_NAME,
-        CONVERT(varchar(100), PREBIN) AS PREBIN,
-        CONVERT(varchar(100), REBIN) AS REBIN,
-        TRY_CONVERT(decimal(19,12), LGD_BE) AS LGD_BE,
-        TRY_CONVERT(decimal(19,12), LGD_DT) AS LGD_DT
+        LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID))) AS ACCOUNT_ID,
+        CONVERT(varchar(100), l.MODEL_NAME) AS MODEL_NAME,
+        CONVERT(varchar(100), l.PREBIN) AS PREBIN,
+        CONVERT(varchar(100), l.REBIN) AS REBIN,
+        TRY_CONVERT(decimal(19,12), l.LGD_BE) AS LGD_BE,
+        TRY_CONVERT(decimal(19,12), l.LGD_DT) AS LGD_DT
     INTO #LGDSource
     FROM basel.vw_PortfolioEL_IRB_LGD l
     INNER JOIN irb_stage.PDInput p
