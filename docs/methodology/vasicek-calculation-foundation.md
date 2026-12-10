@@ -41,7 +41,7 @@ Thứ tự triển khai và thực thi đầy đủ được mô tả tại [Run
 2. Các contract trong `database/staging` và `database/parameters`.
 3. `database/parameters/005_pd_floor.sql`
 4. `database/controls/005_run_manifest_and_result.sql`
-5. `database/controls/006_lgd_input_range_1_05.sql` đối với database đã triển khai staging contract cũ.
+5. `database/staging/007_lgd_input_range_1_05.sql` đối với database đã triển khai staging contract cũ.
 6. Các loader `usp_LoadCustomerDefault`, `usp_LoadPortfolioELInputs`.
 7. `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`.
 
