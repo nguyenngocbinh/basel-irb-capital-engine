@@ -225,7 +225,7 @@ Sau khi nạp, ghi manifest. Ví dụ dưới đây ghi nhận population hiện
         N'ETL source for off-balance contracts',
         'SOURCE_ETL',
         COUNT_BIG(*),
-        COUNT_BIG(DISTINCT ACCOUNT_ID)
+        COUNT_BIG(DISTINCT LTRIM(RTRIM(ACCOUNT_ID)))
     FROM irb_stage.OffBalanceInput
     WHERE RUN_ID = @RUN_ID;
 
@@ -235,10 +235,16 @@ Khi không có off-balance records, câu lệnh vẫn tạo manifest có `ROW_CO
 
 Trước khi chạy EAD, xác nhận:
 
-- PD floor đã được nạp, phê duyệt, đúng hiệu lực và có `PD_FLOOR` manifest.
-- Off-balance manifest đã tồn tại, kể cả khi population bằng 0.
-- Nếu có off-balance rows: CCF mapping approved, có `CCF_MAPPING` manifest và từng record khớp mapping.
+- PD floor đã được nạp, phê duyệt và có hiệu lực tại PROCESS_DATE.
+- Off-balance manifest đã tồn tại và đối soát đúng, kể cả khi population bằng 0.
+- Nếu có off-balance rows: CCF mapping đã được phê duyệt và từng record khớp mapping.
 - Exposure có outstanding balance, account key, currency hợp lệ và PROCESS_DATE khớp EngineRun.
+
+Đăng ký parameter manifests sau khi input manifest đã sẵn sàng:
+
+    EXEC irb_control.usp_RegisterRunParameterManifests @RUN_ID = 1;
+
+Procedure tạo `PD_FLOOR` manifest và chỉ tạo `CCF_MAPPING` manifest khi run có off-balance records. Nếu manifest đã tồn tại nhưng không khớp version, trạng thái phê duyệt, ngày hiệu lực hoặc số lượng parameter, procedure dừng thay vì ghi đè.
 
 Chạy EAD:
 
@@ -307,7 +313,7 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 4. Nạp Customer Default và cập nhật default flag.
 5. Nạp PD/LGD từ Portfolio EL views.
 6. Nạp Off-balance và ghi manifest.
-7. Kiểm tra parameter approval và tạo parameter manifests.
+7. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
 8. Chạy EAD.
 9. Chạy Vasicek.
 10. Đối soát, lưu kết quả và đóng kỳ theo quy trình nội bộ.
