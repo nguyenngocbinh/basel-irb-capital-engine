@@ -129,7 +129,8 @@ BEGIN
     IF @PROCESS_DATE IS NULL
         THROW 52602, 'RUN_ID does not exist.', 1;
 
-    IF @METHODOLOGY_VERSION IS NULL OR @PARAMETER_VERSION IS NULL
+    IF NULLIF(LTRIM(RTRIM(@METHODOLOGY_VERSION)), '') IS NULL
+       OR NULLIF(LTRIM(RTRIM(@PARAMETER_VERSION)), '') IS NULL
         THROW 52603, 'EngineRun must contain METHODOLOGY_VERSION and PARAMETER_VERSION.', 1;
 
     IF OBJECT_ID(N'irb_stage.CustomerDefault', N'U') IS NULL
@@ -217,6 +218,25 @@ BEGIN
     IF EXISTS
     (
         SELECT 1
+        FROM irb_control.RunInputManifest
+        WHERE RUN_ID = @RUN_ID
+          AND
+          (
+              (INPUT_NAME = 'PD_INPUT'
+               AND (ROW_COUNT <> @PD_COUNT OR DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT))
+              OR
+              (INPUT_NAME = 'LGD_INPUT'
+               AND (ROW_COUNT <> @LGD_COUNT OR DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT))
+              OR
+              (INPUT_NAME = 'CUSTOMER_DEFAULT'
+               AND DISTINCT_EXPOSURE_COUNT <> @EXPOSURE_COUNT)
+          )
+    )
+        THROW 52618, 'Run input manifest counts do not reconcile to the staged snapshot.', 1;
+
+    IF EXISTS
+    (
+        SELECT 1
         FROM irb_stage.Exposure AS e
         LEFT JOIN irb_stage.PDInput AS p
             ON p.RUN_ID = e.RUN_ID
@@ -240,6 +260,9 @@ BEGIN
               OR l.LGD_BE IS NULL OR l.LGD_BE < 0 OR l.LGD_BE > 1.05
               OR l.LGD_DT IS NULL OR l.LGD_DT < 0 OR l.LGD_DT > 1.05
               OR p.POOL_NAME IS NULL
+              OR NULLIF(LTRIM(RTRIM(p.POOL_NAME)), '') IS NULL
+              OR (p.CUSTOMER_ID IS NOT NULL AND LTRIM(RTRIM(p.CUSTOMER_ID)) <> LTRIM(RTRIM(e.CUSTOMER_ID)))
+              OR (l.CUSTOMER_ID IS NOT NULL AND LTRIM(RTRIM(l.CUSTOMER_ID)) <> LTRIM(RTRIM(e.CUSTOMER_ID)))
               OR e.EXPOSURE_CLASS = 'UNCLASSIFIED'
               OR e.EXPOSURE_CLASS NOT IN ('CORPORATE', 'HOME_MORTGAGE', 'QRRE', 'OTHER_RETAIL')
           )
