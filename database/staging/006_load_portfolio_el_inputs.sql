@@ -209,50 +209,46 @@ BEGIN
     SELECT @PD_ROW_COUNT = COUNT_BIG(*) FROM #PDSource;
     SELECT @LGD_ROW_COUNT = COUNT_BIG(*) FROM #LGDSource;
 
+    DECLARE
+        @PD_WITHOUT_EXPOSURE bigint,
+        @EXPOSURE_WITHOUT_PD bigint,
+        @LGD_WITHOUT_PD bigint,
+        @PD_WITHOUT_LGD bigint;
+
+    SELECT @PD_WITHOUT_EXPOSURE = COUNT_BIG(*)
+    FROM #PDSource AS p
+    LEFT JOIN irb_stage.Exposure AS e
+        ON e.RUN_ID = @RUN_ID
+       AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID
+    WHERE e.EXPOSURE_ID IS NULL;
+
+    SELECT @EXPOSURE_WITHOUT_PD = COUNT_BIG(*)
+    FROM irb_stage.Exposure AS e
+    LEFT JOIN #PDSource AS p
+        ON p.ACCOUNT_ID = LTRIM(RTRIM(e.ACCOUNT_ID))
+    WHERE e.RUN_ID = @RUN_ID
+      AND p.ACCOUNT_ID IS NULL;
+
+    SELECT @LGD_WITHOUT_PD = COUNT_BIG(*)
+    FROM #LGDSource AS l
+    LEFT JOIN #PDSource AS p
+        ON p.ACCOUNT_ID = l.ACCOUNT_ID
+    WHERE p.ACCOUNT_ID IS NULL;
+
+    SELECT @PD_WITHOUT_LGD = COUNT_BIG(*)
+    FROM #PDSource AS p
+    LEFT JOIN #LGDSource AS l
+        ON l.ACCOUNT_ID = p.ACCOUNT_ID
+    WHERE l.ACCOUNT_ID IS NULL;
+
+    IF @PD_WITHOUT_EXPOSURE > 0 OR @EXPOSURE_WITHOUT_PD > 0
+        THROW 52415, 'PD and staged Exposure account sets do not match. Inspect #PDSource and irb_stage.Exposure by RUN_ID and PROCESS_DATE.', 1;
+
+    IF @LGD_WITHOUT_PD > 0 OR @PD_WITHOUT_LGD > 0
+        THROW 52417, 'PD and LGD account sets do not match. Inspect #PDSource and #LGDSource by ACCOUNT_ID.', 1;
+
     IF @PD_ROW_COUNT <> @EXPOSURE_COUNT OR @LGD_ROW_COUNT <> @EXPOSURE_COUNT
-        THROW 52414, 'PD, LGD and Exposure row counts must reconcile one-to-one for this adapter.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM #PDSource AS p
-        LEFT JOIN irb_stage.Exposure AS e
-            ON e.RUN_ID = @RUN_ID
-           AND LTRIM(RTRIM(e.ACCOUNT_ID)) = p.ACCOUNT_ID
-        WHERE e.EXPOSURE_ID IS NULL
-    )
-        THROW 52415, 'PD source contains accounts without a staged Exposure.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM irb_stage.Exposure AS e
-        LEFT JOIN #PDSource AS p
-            ON p.ACCOUNT_ID = e.ACCOUNT_ID
-        WHERE e.RUN_ID = @RUN_ID
-          AND p.ACCOUNT_ID IS NULL
-    )
-        THROW 52416, 'One or more staged exposures have no matching PD source row.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM #LGDSource AS l
-        LEFT JOIN #PDSource AS p
-            ON p.ACCOUNT_ID = l.ACCOUNT_ID
-        WHERE p.ACCOUNT_ID IS NULL
-    )
-        THROW 52417, 'LGD source contains accounts without a matching PD source row.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM #PDSource AS p
-        LEFT JOIN #LGDSource AS l
-            ON l.ACCOUNT_ID = p.ACCOUNT_ID
-        WHERE l.ACCOUNT_ID IS NULL
-    )
-        THROW 52418, 'One or more PD source accounts have no matching LGD source row.', 1;
+        THROW 52414, 'PD, LGD and Exposure counts differ despite account-set checks; inspect source duplicates and account normalization.', 1;
 
     IF EXISTS
     (
