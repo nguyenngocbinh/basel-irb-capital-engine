@@ -11,8 +11,11 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 3. Chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để lấy `CURRENT_GB` và `DEFAULT_FLAG` từ `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`.
 4. Chạy `irb_stage.usp_LoadPortfolioELInputs @RUN_ID` để nạp PD/LGD từ hai view Portfolio EL vào `irb_stage.PDInput` và `irb_stage.LGDInput`.
 5. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run; ghi nhận `irb_control.RunParameterManifest` với `PARAMETER_TYPE = 'PD_FLOOR'` và trạng thái `APPROVED`.
-6. Chạy validation của run.
-7. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`.
+6. Nạp `irb_stage.OffBalanceInput` và ghi `OFF_BALANCE_INPUT` manifest, kể cả khi population bằng 0.
+7. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
+8. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
+9. Chạy validation của run.
+10. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
 
 ## 3. Mapping PD/LGD
 
@@ -99,9 +102,17 @@ Các giá trị/công thức này cần được đối chiếu với regulatory
 
 ## 7. Output
 
-Kết quả được ghi tại `irb_calc.VasicekRiskAnalytics`, grain `RUN_ID + EXPOSURE_ID`. Output lưu PD source, floor, PD sau floor, source LGD, correlation, conditional PD 99.9%, EL rate, UL rate và methodology/parameter version.
+Kết quả được ghi tại `irb_calc.VasicekRiskAnalytics`, grain `RUN_ID + EXPOSURE_ID`. Output lưu PD source, floor, PD sau floor, source LGD, EAD, currency, correlation, conditional PD 99.9%, EL/VaR/UL rate và EL/VaR/UL amount.
 
-Các trường LGD được đặt tên là source measure; không đồng nhất với `LGD_REGULATORY`. UL rate là analytical Vasicek component, chưa phải capital amount hoặc RWA. Engine chưa áp dụng đầy đủ EAD, maturity adjustment, regulatory LGD, MoC và các yêu cầu khác của IRB capital.
+- `EL_AMOUNT = EL_RATE × EAD_TOTAL`.
+- `VAR_AMOUNT_99_9 = VAR_RATE_99_9 × EAD_TOTAL`.
+- `UL_AMOUNT_99_9 = UL_RATE_99_9 × EAD_TOTAL`.
+- Amount được làm tròn 4 chữ số thập phân và giữ nguyên currency của Exposure.
+- Defaulted exposure đi theo nhánh riêng: `PD_IRB = 1`; EL/VaR amount được tính theo LGD và EAD, còn UL amount để NULL vì không áp dụng performing Vasicek UL cho nhánh này.
+
+Procedure kiểm tra EADResult có đúng một dòng cho mỗi exposure và phải khớp process date, account, customer, exposure class, default flag, currency, methodology version và parameter version của run.
+
+Các trường LGD được đặt tên là source measure; không đồng nhất với `LGD_REGULATORY`. UL amount là analytical Vasicek component, chưa phải capital requirement `K` hoặc RWA. EAD được dùng là kết quả EAD foundation hiện có; chưa bao gồm đầy đủ mọi điều chỉnh regulatory.
 
 ## 8. Lệnh thực thi
 
@@ -109,6 +120,7 @@ Các trường LGD được đặt tên là source measure; không đồng nhấ
 EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
 EXEC irb_stage.usp_LoadPortfolioELInputs @RUN_ID = 1;
 
+EXEC irb_calc.usp_CalculateEAD @RUN_ID = 1;
 EXEC basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID = 1;
 ```
 
