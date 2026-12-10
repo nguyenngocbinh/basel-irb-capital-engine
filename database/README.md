@@ -8,6 +8,7 @@ Các SQL object được tổ chức theo chức năng:
 - `calculations/`: các module tính toán theo exposure class và parameter.
 - `controls/`: validation, reconciliation và kiểm soát run.
 - `validation/`: procedure kiểm tra input contract và parameter assignment.
+- `migrations/`: tập trung toàn bộ script nâng cấp database hiện hữu theo thứ tự phiên bản. Không đặt migration trong `staging/` hoặc `parameters/`; hai thư mục này chỉ chứa DDL khởi tạo và object runtime.
 
 Sử dụng tên object đầy đủ schema, khai báo rõ data type và precision, định danh run có tính xác định và cơ chế load có thể chạy lặp an toàn (idempotent). Không đưa các summary view bên ngoài vào calculation procedure, trừ khi view đó là một phần được xác định rõ trong contract của procedure.
 
@@ -38,3 +39,19 @@ Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định k�
 Với database đã triển khai trước thay đổi này, đánh giá và chạy `database/migrations/015_parameter_contract_lgd_range.sql` sau khi backup. Migration dừng nếu `PDCalibration.PD_FLOOR` đang chứa giá trị; cần export/đối soát dữ liệu đó trước khi chạy, không tự động chuyển sang `PDFloor` vì hai bảng có grain và assignment contract khác nhau.
 
 `LGDCalibration` hiện được dùng bởi Regulatory LGD validator để kiểm tra assignment; Vasicek calculation vẫn đọc `LGDInput.LGD_BE` và `LGD_DT`. `PDCalibration` hiện là registry chưa được runtime procedure sử dụng; `PDFloor` mới là nguồn PD floor runtime duy nhất.
+
+
+## Quy ước Migration
+
+Tất cả script thay đổi cấu trúc hoặc constraint của database đã triển khai phải nằm trong `database/migrations/` và dùng số thứ tự tăng dần. Không đặt migration trong `database/staging/` hoặc `database/parameters/`. DDL tạo mới cho cài đặt lần đầu tiếp tục nằm cạnh nhóm object tương ứng.
+
+Migration hiện có:
+
+| Script | Phạm vi |
+|---|---|
+| `007_lgd_input_range_1_05.sql` | Nâng giới hạn LGD của staging |
+| `008_off_balance_currency.sql` | Bổ sung currency cho off-balance input |
+| `009_off_balance_product_code.sql` | Chuẩn hóa contract type thành product code |
+| `013_vasicek_ead_integration.sql` | Bổ sung EAD vào Vasicek result |
+| `014_lgd_calibration_ceiling_1_05.sql` | Nâng giới hạn LGD calibration |
+| `015_parameter_contract_lgd_range.sql` | Loại bỏ PD floor trùng lặp và đồng bộ Regulatory LGD range |
