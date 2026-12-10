@@ -37,6 +37,7 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND ISNULL(MODUL, '') <> 'lc_bl'
           AND
           (
               NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
@@ -55,6 +56,7 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND ISNULL(MODUL, '') <> 'lc_bl'
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         HAVING COUNT_BIG(*) > 1
     )
@@ -71,7 +73,8 @@ BEGIN
     INTO #ExposureSource
     FROM irb_stage.vw_ExposureSource
     WHERE PROCESS_DATE >= @PROCESS_DATE
-      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+      AND ISNULL(MODUL, '') <> 'lc_bl';
 
     IF NOT EXISTS
     (
@@ -79,6 +82,7 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND ISNULL(MODUL, '') <> 'lc_bl'
     )
         THROW 52308, 'Exposure source has no rows for the EngineRun PROCESS_DATE.', 1;
 
@@ -124,6 +128,7 @@ BEGIN
         FROM irb_stage.vw_ExposureSource
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+          AND ISNULL(MODUL, '') <> 'lc_bl'
     )
         THROW 52312, 'Exposure source population count is inconsistent with the PD-based Exposure source view.', 1;
 
