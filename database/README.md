@@ -11,15 +11,25 @@ Các SQL object được tổ chức theo chức năng:
 
 Sử dụng tên object đầy đủ schema, khai báo rõ data type và precision, định danh run có tính xác định và cơ chế load có thể chạy lặp an toàn (idempotent). Không đưa các summary view bên ngoài vào calculation procedure, trừ khi view đó là một phần được xác định rõ trong contract của procedure.
 
+## Tài liệu triển khai
+
+Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định kỳ](../docs/deployment/initial-deployment-and-periodic-operations.md) để biết:
+
+- Điều kiện môi trường và kết nối nguồn dữ liệu.
+- Thứ tự chạy DDL cho database mới.
+- Phân biệt script cài đặt mới và migration cho database hiện hữu.
+- Chuẩn bị PD floor, CCF mapping và run manifests.
+- Nạp input, chạy EAD trước Vasicek và đối soát kết quả theo RUN_ID.
+- Quy trình chạy định kỳ, rerun, kiểm thử và xử lý lỗi.
 
 ## Thứ tự triển khai luồng Exposure đến UL
 
 1. Cài đặt schema, run control và input contracts.
 2. Nạp Exposure, CustomerDefault, PDInput và LGDInput.
-3. Cài đặt OffBalanceInput, CCFMapping và EADResult; nạp manifest và phê duyệt CCF mapping khi có off-balance records.
+3. Nạp OffBalanceInput và manifest; phê duyệt CCF mapping khi có off-balance records.
 4. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
 5. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
-6. Với database đã triển khai Vasicek trước đó, chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
+6. Với database đã triển khai Vasicek trước đó, đánh giá và chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
 7. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
 8. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
 
