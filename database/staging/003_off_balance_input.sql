@@ -8,7 +8,7 @@ BEGIN
         ACCOUNT_ID                varchar(100) NOT NULL,
         CUSTOMER_ID               varchar(100) NULL,
         PRODUCT_TYPE              varchar(50) NOT NULL,
-        ERA_CONTRACT_TYPE         varchar(20) NOT NULL,
+        PRODUCT_CODE              varchar(20) NOT NULL,
         NOMINAL_AMOUNT            decimal(19,4) NOT NULL,
         CCF                      decimal(9,8) NOT NULL,
         CREDIT_EQUIVALENT_AMOUNT  decimal(19,4) NOT NULL,
@@ -39,6 +39,6 @@ IF NOT EXISTS
 BEGIN
     CREATE INDEX IX_OffBalanceInput_Account
         ON irb_stage.OffBalanceInput (RUN_ID, ACCOUNT_ID)
-        INCLUDE (CUSTOMER_ID, PRODUCT_TYPE, ERA_CONTRACT_TYPE, NOMINAL_AMOUNT, CCF, CREDIT_EQUIVALENT_AMOUNT, CURRENCY_CODE);
+        INCLUDE (CUSTOMER_ID, PRODUCT_TYPE, PRODUCT_CODE, NOMINAL_AMOUNT, CCF, CREDIT_EQUIVALENT_AMOUNT, CURRENCY_CODE);
 END;
 GO
