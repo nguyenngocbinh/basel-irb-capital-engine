@@ -118,8 +118,7 @@ BEGIN
     (
         SELECT 1
         FROM #ExposureSource
-        WHERE POOL_ID IS NULL
-           OR POOL_NAME IS NULL
+        WHERE POOL_NAME IS NULL
            OR NULLIF(POOL_NAME, '') IS NULL
            OR LEN(POOL_ID) > 100
            OR LEN(POOL_NAME) > 100
