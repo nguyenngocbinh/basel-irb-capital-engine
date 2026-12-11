@@ -52,8 +52,7 @@ BEGIN
             END
         )
     FROM [DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]
-    WHERE PROCESS_DATE >= @PROCESS_DATE
-      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    WHERE PROCESS_DATE = @PROCESS_DATE;
 
     IF @RAW_SOURCE_ROW_COUNT = 0
         THROW 52214, 'Customer default raw source has no rows for the EngineRun PROCESS_DATE. Check source snapshot date.', 1;
@@ -65,8 +64,7 @@ BEGIN
     (
         SELECT 1
         FROM irb_stage.vw_CustomerDefaultSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
           AND
           (
               CUSTOMER_ID IS NULL
@@ -80,8 +78,7 @@ BEGIN
     (
         SELECT 1
         FROM irb_stage.vw_CustomerDefaultSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID)))
         HAVING COUNT_BIG(*) > 1
     )
@@ -96,8 +93,7 @@ BEGIN
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))),
         CONVERT(bit, CURRENT_GB)
     FROM irb_stage.vw_CustomerDefaultSource
-    WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    WHERE PROCESS_DATE = @PROCESS_DATE;
 
     SELECT
         @SOURCE_ROW_COUNT = COUNT_BIG(*),
