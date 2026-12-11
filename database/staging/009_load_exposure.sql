@@ -89,14 +89,14 @@ BEGIN
         THROW 52313, 'Every exposure must match exactly one valid CustomerDefault record for the run process date.', 1;
 
     SELECT
-        LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))) AS CUSTOMER_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), CONTRACT_ID))) AS SOURCE_RECORD_ID,
-        CASE WHEN MODUL = 'lc_bl' THEN CONVERT(decimal(19,4), 0)
-             ELSE TRY_CONVERT(decimal(19,4), OS_AMOUNT)
+        LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID))) AS ACCOUNT_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID))) AS CUSTOMER_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.CONTRACT_ID))) AS SOURCE_RECORD_ID,
+        CASE WHEN s.MODUL = 'lc_bl' THEN CONVERT(decimal(19,4), 0)
+             ELSE TRY_CONVERT(decimal(19,4), s.OS_AMOUNT)
         END AS OUTSTANDING_BALANCE,
-        LTRIM(RTRIM(CONVERT(varchar(100), POOL_ID))) AS POOL_ID,
-        LTRIM(RTRIM(CONVERT(varchar(100), POOL_NAME))) AS POOL_NAME,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.POOL_ID))) AS POOL_ID,
+        LTRIM(RTRIM(CONVERT(varchar(100), s.POOL_NAME))) AS POOL_NAME,
         CONVERT(varchar(50), s.RATING) AS RATING_GRADE,
         d.DEFAULT_FLAG_CURR AS DEFAULT_FLAG
     INTO #ExposureSource
