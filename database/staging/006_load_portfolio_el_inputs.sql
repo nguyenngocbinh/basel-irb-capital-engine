@@ -42,8 +42,7 @@ BEGIN
         TRY_CONVERT(decimal(19,12), PD_TTC) AS PD_TTC
     INTO #PDSource
     FROM basel.vw_PortfolioEL_IRB_PD
-    WHERE REPORTING_DATE >= @PROCESS_DATE
-      AND REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    WHERE REPORTING_DATE = @PROCESS_DATE;
 
     IF NOT EXISTS (SELECT 1 FROM #PDSource)
         THROW 52408, 'PD source has no rows for the EngineRun PROCESS_DATE.', 1;
