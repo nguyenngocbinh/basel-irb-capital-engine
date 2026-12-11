@@ -196,15 +196,15 @@ Các giá trị `EXPOSURE_CLASS` hiện được hỗ trợ trong contract gồm
 
 Thực hiện nạp theo đúng thứ tự dưới đây:
 
-    EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
     EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
+    EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
     EXEC irb_stage.usp_LoadPDInput @RUN_ID = 1;
     EXEC irb_stage.usp_LoadLGDInput @RUN_ID = 1;
     EXEC irb_stage.usp_ValidatePortfolioELInputs @RUN_ID = 1;
 
-- `usp_LoadExposure` lấy population từ PD-derived `irb_stage.vw_ExposureSource`; không INNER JOIN thêm với PD để làm giảm population.
-- Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault`, cập nhật `Exposure.DEFAULT_FLAG` từ `CURRENT_GB` và tạo `CUSTOMER_DEFAULT` manifest. Nguồn phải có dữ liệu đúng PROCESS_DATE, CUSTOMER_ID duy nhất và các flag thuộc miền 0/1.
-- `usp_LoadPDInput` đọc `basel.vw_PortfolioEL_IRB_PD`, ghi riêng vào `irb_stage.PDInput` và tạo `PD_INPUT` manifest.
+- Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault` và tạo `CUSTOMER_DEFAULT` manifest. Loader không còn yêu cầu Exposure tồn tại; manifest được tạo trước với số Exposure bằng 0.
+- `usp_LoadExposure` lấy population từ PD-derived `irb_stage.vw_ExposureSource`; không INNER JOIN thêm với PD để làm giảm population. Mỗi Exposure phải khớp đúng một CustomerDefault record theo RUN_ID, PROCESS_DATE và CUSTOMER_ID; `DEFAULT_FLAG` lấy từ `CURRENT_GB`. Sau khi load, Exposure loader cập nhật `CUSTOMER_DEFAULT.DISTINCT_EXPOSURE_COUNT` bằng số Exposure đã nạp.
+- `usp_LoadPDInput` đọc `basel.vw_PortfolioEL_IRB_PD`, ghi riêng vào `irb_stage.PDInput` và tạo `PD_INPUT` manifest; Exposure phải tồn tại trước khi chạy loader này.
 - `usp_LoadLGDInput` đọc `basel.vw_PortfolioEL_IRB_LGD`, nhưng chỉ nạp các dòng có `ACCOUNT_ID` khớp `PDInput.ACCOUNT_ID` trong cùng `RUN_ID`. LGD account ngoài PD population được loại khỏi staging; không tạo extra account trong `LGDInput`. `LGD_INPUT` manifest ghi nhận số dòng thực tế sau lọc.
 - `usp_ValidatePortfolioELInputs` đối soát population theo `EXPOSURE_ID`: Exposure và LGD phải khớp một-một với PD. Account PD không có LGD vẫn bị phát hiện là missing; account LGD ngoài PD không xuất hiện trong staging do đã lọc ở bước load.
 
@@ -332,13 +332,13 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 
 1. Chốt source snapshot và xác nhận PROCESS_DATE.
 2. Tạo EngineRun mới, ghi methodology/parameter version.
-3. Nạp Exposure từ PD-derived source view.
-4. Nạp Customer Default và cập nhật default flag.
+3. Nạp Customer Default snapshot và tạo `CUSTOMER_DEFAULT` manifest.
+4. Nạp Exposure từ PD-derived source view; gán default flag từ CustomerDefault và cập nhật số Exposure trong manifest.
 5. Nạp PDInput.
 6. Nạp LGDInput sau khi lọc theo population PD.
 7. Chạy `usp_ValidatePortfolioELInputs`; chỉ tiếp tục khi không thiếu và không lệch population.
 8. Nạp Off-balance và ghi manifest. Loader bỏ qua `PRODUCT_CODE` `B400` và `BAZZ`; các mã này không được đưa vào `OffBalanceInput` hoặc mẫu số manifest.
-9. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
+9. Kiểm tra PD Floor/CCF approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
 10. Chạy EAD.
 11. Chạy Vasicek.
 12. Đối soát, lưu kết quả và đóng kỳ theo quy trình nội bộ.
