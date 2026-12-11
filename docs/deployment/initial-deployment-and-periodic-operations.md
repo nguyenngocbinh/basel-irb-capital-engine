@@ -45,7 +45,7 @@ Tài liệu nguồn và mapping chi tiết: [Schema, view và dữ liệu đầu
 - `Exposure.CUSTOMER_ID` phải khớp với customer key trong nguồn Default.
 - `PD_TTC` nằm trong [0, 1]; `LGD_BE` và `LGD_DT` nằm trong [0, 1.05].
 - Mỗi performing exposure phải khớp đúng một `PDFloor` đã được phê duyệt, đúng `PARAMETER_VERSION`, `EXPOSURE_CLASS`, `POOL_NAME` và effective date.
-- Nếu có off-balance record, mỗi record phải khớp một CCF mapping đã được phê duyệt theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`.
+- Nếu có off-balance record thuộc phạm vi tính, mỗi record phải khớp một CCF mapping đã được phê duyệt theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`. `PRODUCT_CODE` `B400` và `BAZZ` được loại khỏi phạm vi Off-balance EAD theo quyết định nghiệp vụ.
 - Currency của off-balance record phải khớp currency của exposure.
 
 ## 3. Triển khai database lần đầu
@@ -76,8 +76,9 @@ Chạy các script sau theo thứ tự:
 | 16 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo `usp_LoadPDInput` |
 | 17 | `database/staging/010_load_lgd_input.sql` | Tạo `usp_LoadLGDInput`, chỉ load LGD thuộc PD population |
 | 18 | `database/staging/011_validate_portfolio_el_inputs.sql` | Tạo `usp_ValidatePortfolioELInputs` |
-| 19 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
-| 20 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
+| 19 | `database/staging/012_load_off_balance_input.sql` | Tạo `usp_LoadOffBalanceInput` |
+| 20 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
+| 21 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
 
 Các script có thể chứa `GO`; cần chạy bằng client hiểu batch separator này (ví dụ SSMS hoặc sqlcmd).
 
@@ -150,7 +151,7 @@ Manifest chỉ được tạo sau khi parameter đã được phê duyệt. Khô
 
 ### 4.2 CCF mapping
 
-`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance.
+`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance. Riêng `B400` và `BAZZ` không cần CCF mapping trong luồng Off-balance EAD vì được loại khỏi tập dữ liệu loader; không diễn giải việc loại trừ này thành CCF = 0.
 
 Không cần INSERT CCF manifest thủ công. `usp_RegisterRunParameterManifests` chỉ đăng ký `CCF_MAPPING` khi `OFF_BALANCE_INPUT` có dữ liệu. Nếu không có off-balance records, vẫn phải tạo `OFF_BALANCE_INPUT` manifest với `ROW_COUNT = 0`; CCF manifest không bắt buộc.
 
@@ -336,7 +337,7 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 5. Nạp PDInput.
 6. Nạp LGDInput sau khi lọc theo population PD.
 7. Chạy `usp_ValidatePortfolioELInputs`; chỉ tiếp tục khi không thiếu và không lệch population.
-8. Nạp Off-balance và ghi manifest.
+8. Nạp Off-balance và ghi manifest. Loader bỏ qua `PRODUCT_CODE` `B400` và `BAZZ`; các mã này không được đưa vào `OffBalanceInput` hoặc mẫu số manifest.
 9. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
 10. Chạy EAD.
 11. Chạy Vasicek.
