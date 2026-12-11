@@ -35,8 +35,8 @@ BEGIN
     )
     SELECT
         'INITIAL', v.PRODUCT_TYPE, v.PRODUCT_CODE, v.CCF,
-        'PENDING_VALIDATION',
-        N'User-provided PRODUCT_TYPE + PRODUCT_CODE CCF mapping; pending regulatory validation'
+        'APPROVED',
+        N'Approved PRODUCT_TYPE + PRODUCT_CODE CCF mapping'
     FROM
     (
         VALUES
@@ -60,6 +60,7 @@ BEGIN
         ('GUARANTEE_50%', 'BLTU', 0.5),
         ('GUARANTEE_50%', 'BLUD', 0.5),
         ('GUARANTEE_50%', 'B902', 0.5),
+        ('GUARANTEE_50%', 'B400', 0.5),
         ('GUARANTEE_100%', 'BLTD', 1.0),
         ('GUARANTEE_100%', 'BLTT', 1.0),
         ('GUARANTEE_100%', 'BLVD', 1.0),
