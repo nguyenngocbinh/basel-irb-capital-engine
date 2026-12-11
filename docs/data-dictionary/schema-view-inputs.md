@@ -199,7 +199,7 @@ Các object collateral/Regulatory LGD ở trên có DDL trong repository, nhưng
 Loader đã có trong inventory:
 
 - `irb_stage.usp_LoadCustomerDefault @RUN_ID`: nạp customer-level default snapshot.
-- `irb_stage.usp_LoadOffBalanceInput @RUN_ID`: nạp record `MODUL = 'lc_bl'` từ `irb_stage.vw_ExposureSource` vào `irb_stage.OffBalanceInput`, resolve approved CCF mapping và ghi input manifest.
+- `irb_stage.usp_LoadOffBalanceInput @RUN_ID`: nạp record `MODUL = 'lc_bl'` từ `irb_stage.vw_ExposureSource` vào `irb_stage.OffBalanceInput`, resolve approved CCF mapping và ghi input manifest. `PRODUCT_CODE` `B400` và `BAZZ` được loại khỏi Off-balance EAD trước khi mapping và không xuất hiện trong `OffBalanceInput`/manifest; việc loại trừ không đồng nghĩa CCF = 0.
 - `irb_stage.usp_LoadPortfolioELInputs @RUN_ID`: nạp PD/LGD từ Portfolio EL views.
 - `irb_calc.usp_CalculateEAD @RUN_ID`: tính EAD từ Exposure và OffBalanceInput.
 - `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`: tính Vasicek analytics từ staging và parameter runtime.
