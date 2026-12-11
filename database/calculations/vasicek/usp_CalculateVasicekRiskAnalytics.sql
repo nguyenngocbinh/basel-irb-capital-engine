@@ -443,8 +443,8 @@ BEGIN
         UL_RATE_99_9_DT decimal(19,12) NULL,
         EL_AMOUNT_BE decimal(28,4) NOT NULL,
         EL_AMOUNT_DT decimal(28,4) NOT NULL,
-        VAR_AMOUNT_99_9_BE decimal(28,4) NOT NULL,
-        VAR_AMOUNT_99_9_DT decimal(28,4) NOT NULL,
+        VAR_AMOUNT_99_9_BE decimal(28,4) NULL,
+        VAR_AMOUNT_99_9_DT decimal(28,4) NULL,
         UL_AMOUNT_99_9_BE decimal(28,4) NULL,
         UL_AMOUNT_99_9_DT decimal(28,4) NULL
     );

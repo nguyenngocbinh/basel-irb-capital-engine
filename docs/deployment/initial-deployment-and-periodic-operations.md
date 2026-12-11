@@ -45,7 +45,7 @@ Tài liệu nguồn và mapping chi tiết: [Schema, view và dữ liệu đầu
 - `Exposure.CUSTOMER_ID` phải khớp với customer key trong nguồn Default.
 - `PD_TTC` nằm trong [0, 1]; `LGD_BE` và `LGD_DT` nằm trong [0, 1.05].
 - Mỗi performing exposure phải khớp đúng một `PDFloor` đã được phê duyệt, đúng `PARAMETER_VERSION`, `EXPOSURE_CLASS`, `POOL_NAME` và effective date.
-- Nếu có off-balance record, mỗi record phải khớp một CCF mapping đã được phê duyệt theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`.
+- Nếu có off-balance record thuộc phạm vi tính, mỗi record phải khớp một CCF mapping đã được phê duyệt theo `PARAMETER_VERSION + PRODUCT_TYPE + PRODUCT_CODE`. `PRODUCT_CODE` `B400` và `BAZZ` được loại khỏi phạm vi Off-balance EAD theo quyết định nghiệp vụ.
 - Currency của off-balance record phải khớp currency của exposure.
 
 ## 3. Triển khai database lần đầu
@@ -76,8 +76,9 @@ Chạy các script sau theo thứ tự:
 | 16 | `database/staging/006_load_portfolio_el_inputs.sql` | Tạo `usp_LoadPDInput` |
 | 17 | `database/staging/010_load_lgd_input.sql` | Tạo `usp_LoadLGDInput`, chỉ load LGD thuộc PD population |
 | 18 | `database/staging/011_validate_portfolio_el_inputs.sql` | Tạo `usp_ValidatePortfolioELInputs` |
-| 19 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
-| 20 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
+| 19 | `database/staging/012_load_off_balance_input.sql` | Tạo `usp_LoadOffBalanceInput` |
+| 20 | `database/calculations/ead/usp_CalculateEAD.sql` | Tạo EAD calculation procedure |
+| 21 | `database/calculations/vasicek/usp_CalculateVasicekRiskAnalytics.sql` | Tạo Normal CDF/Inverse functions và Vasicek procedure |
 
 Các script có thể chứa `GO`; cần chạy bằng client hiểu batch separator này (ví dụ SSMS hoặc sqlcmd).
 
@@ -150,7 +151,7 @@ Manifest chỉ được tạo sau khi parameter đã được phê duyệt. Khô
 
 ### 4.2 CCF mapping
 
-`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance.
+`database/parameters/004_ccf_mapping.sql` seed các mapping `INITIAL` ở trạng thái `PENDING_VALIDATION`. Đây không phải mapping đã được phê duyệt để sử dụng. Chỉ chuyển sang `APPROVED` sau khi kiểm tra product mapping và phê duyệt theo governance. Riêng `B400` và `BAZZ` không cần CCF mapping trong luồng Off-balance EAD vì được loại khỏi tập dữ liệu loader; không diễn giải việc loại trừ này thành CCF = 0.
 
 Không cần INSERT CCF manifest thủ công. `usp_RegisterRunParameterManifests` chỉ đăng ký `CCF_MAPPING` khi `OFF_BALANCE_INPUT` có dữ liệu. Nếu không có off-balance records, vẫn phải tạo `OFF_BALANCE_INPUT` manifest với `ROW_COUNT = 0`; CCF manifest không bắt buộc.
 
@@ -210,6 +211,14 @@ Thực hiện nạp theo đúng thứ tự dưới đây:
 Không sử dụng procedure cũ `usp_LoadPortfolioELInputs`; loader PD và LGD hiện được tách độc lập.
 
 ### 5.4 Nạp Off-balance input và manifest
+
+Nạp off-balance từ cùng nguồn `irb_stage.vw_ExposureSource` bằng procedure:
+
+    EXEC irb_stage.usp_LoadOffBalanceInput @RUN_ID = 1;
+
+Procedure chỉ lấy `MODUL = 'lc_bl'`, sử dụng `OS_AMOUNT` làm `NOMINAL_AMOUNT`, lấy `PRODUCT_CODE` để resolve duy nhất một `PRODUCT_TYPE + CCF` đã `APPROVED` trong `irb_param.CCFMapping` theo parameter version của run, và quy đổi `CREDIT_EQUIVALENT_AMOUNT = ROUND(NOMINAL_AMOUNT * CCF, 4)`. Currency hiện theo contract của Exposure loader là `VND`. Mỗi LC_BL account phải khớp đúng một Exposure cùng run và CUSTOMER_ID phải nhất quán. Nếu một account có nhiều LC_BL record, loader dừng vì source view hiện chưa cung cấp contract-level identifier riêng để tạo `SOURCE_RECORD_ID` duy nhất.
+
+Procedure tự nạp `irb_stage.OffBalanceInput` và tạo/cập nhật `OFF_BALANCE_INPUT` manifest trong cùng transaction. Nếu snapshot không có `lc_bl`, procedure vẫn tạo manifest với row count và distinct account count bằng 0. CCF mapping phải được phê duyệt trước khi nạp population có dữ liệu; procedure không tự suy đoán hoặc gán CCF.
 
 Nếu có off-balance records, ETL nạp `irb_stage.OffBalanceInput` với các trường `RUN_ID`, `PROCESS_DATE`, `SOURCE_RECORD_ID`, `ACCOUNT_ID`, `CUSTOMER_ID`, `PRODUCT_TYPE`, `PRODUCT_CODE`, `NOMINAL_AMOUNT`, `CCF`, `CREDIT_EQUIVALENT_AMOUNT`, `CURRENCY_CODE`, `PARAMETER_VERSION`, `SOURCE_SYSTEM`.
 
@@ -328,7 +337,7 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 5. Nạp PDInput.
 6. Nạp LGDInput sau khi lọc theo population PD.
 7. Chạy `usp_ValidatePortfolioELInputs`; chỉ tiếp tục khi không thiếu và không lệch population.
-8. Nạp Off-balance và ghi manifest.
+8. Nạp Off-balance và ghi manifest. Loader bỏ qua `PRODUCT_CODE` `B400` và `BAZZ`; các mã này không được đưa vào `OffBalanceInput` hoặc mẫu số manifest.
 9. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
 10. Chạy EAD.
 11. Chạy Vasicek.
