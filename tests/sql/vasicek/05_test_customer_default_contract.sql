@@ -34,4 +34,12 @@ IF NOT EXISTS
 )
     THROW 52308, 'CustomerDefault must reference EngineRun.', 1;
 
-PRINT 'PASS: customer default staging contract is available.';
+DECLARE @CUSTOMER_DEFAULT_LOADER_DEFINITION nvarchar(max) =
+    OBJECT_DEFINITION(OBJECT_ID(N'irb_stage.usp_LoadCustomerDefault'));
+
+IF @CUSTOMER_DEFAULT_LOADER_DEFINITION IS NULL
+   OR @CUSTOMER_DEFAULT_LOADER_DEFINITION LIKE '%No staged exposures exist for the supplied RUN_ID%'
+   OR @CUSTOMER_DEFAULT_LOADER_DEFINITION NOT LIKE '%@EXPOSURE_COUNT > 0%'
+    THROW 52309, 'CustomerDefault loader must support loading the snapshot before Exposure exists.', 1;
+
+PRINT 'PASS: customer default staging contract and load-before-exposure dependency are available.';

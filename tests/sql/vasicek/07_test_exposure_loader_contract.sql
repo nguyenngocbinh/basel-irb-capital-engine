@@ -18,9 +18,9 @@ IF NOT EXISTS
     SELECT 1
     FROM sys.sql_modules
     WHERE object_id = OBJECT_ID(N'irb_stage.usp_LoadExposure')
-      AND definition LIKE '%basel.vw_PortfolioEL_IRB_PD%'
+      AND definition LIKE '%vw_ExposureSource%'
 )
-    THROW 52355, 'Exposure loader must use the Portfolio EL PD view for pool mapping.', 1;
+    THROW 52355, 'Exposure loader must use the PD-derived Exposure source view.', 1;
 
 IF NOT EXISTS
 (
@@ -73,9 +73,10 @@ IF NOT EXISTS
     SELECT 1
     FROM sys.sql_modules
     WHERE object_id = OBJECT_ID(N'irb_stage.usp_LoadExposure')
-      AND definition LIKE '%s.ACCOUNT_ID%'
-      AND definition LIKE '%p.ACCOUNT_ID%'
+      AND definition LIKE '%CUSTOMER_DEFAULT%'
+      AND definition LIKE '%DEFAULT_FLAG_CURR%'
+      AND definition LIKE '%DISTINCT_EXPOSURE_COUNT%'
 )
-    THROW 52360, 'Exposure loader must join PD assignment using normalized ACCOUNT_ID.', 1;
+    THROW 52360, 'Exposure loader must consume CustomerDefault and reconcile its manifest after loading.', 1;
 
 PRINT 'PASS: exposure staging contract and loader dependencies are available.';

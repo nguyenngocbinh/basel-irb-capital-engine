@@ -190,21 +190,21 @@ Nạp dữ liệu vào `irb_stage.Exposure` theo `RUN_ID`. ETL nguồn cần map
 
 Các giá trị `EXPOSURE_CLASS` hiện được hỗ trợ trong contract gồm `CORPORATE`, `HOME_MORTGAGE`, `QRRE`, `OTHER_RETAIL`, `UNCLASSIFIED`. Calculation hiện yêu cầu phân loại hợp lệ theo pool; không để exposure ở trạng thái chưa phân loại khi đưa vào calculation.
 
-Đảm bảo một account chỉ có một exposure trong một run theo adapter hiện tại. `DEFAULT_FLAG` được cập nhật từ loader Customer Default ở bước tiếp theo; không tự suy ra default từ PD.
+Đảm bảo một account chỉ có một exposure trong một run theo adapter hiện tại. `DEFAULT_FLAG` được lấy từ `CustomerDefault.DEFAULT_FLAG_CURR`; vì vậy phải nạp Customer Default trước khi chạy `usp_LoadExposure`. Không tự suy ra default từ PD.
 
 ### 5.3 Nạp Customer Default và PD/LGD
 
 Thực hiện nạp theo đúng thứ tự dưới đây:
 
-    EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
     EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
+    EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
     EXEC irb_stage.usp_LoadPDInput @RUN_ID = 1;
     EXEC irb_stage.usp_LoadLGDInput @RUN_ID = 1;
     EXEC irb_stage.usp_ValidatePortfolioELInputs @RUN_ID = 1;
 
-- `usp_LoadExposure` lấy population từ PD-derived `irb_stage.vw_ExposureSource`; không INNER JOIN thêm với PD để làm giảm population.
-- Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault`, cập nhật `Exposure.DEFAULT_FLAG` từ `CURRENT_GB` và tạo `CUSTOMER_DEFAULT` manifest. Nguồn phải có dữ liệu đúng PROCESS_DATE, CUSTOMER_ID duy nhất và các flag thuộc miền 0/1.
-- `usp_LoadPDInput` đọc `basel.vw_PortfolioEL_IRB_PD`, ghi riêng vào `irb_stage.PDInput` và tạo `PD_INPUT` manifest.
+- Loader Customer Default đọc `[DEFAULT].[dbo].[ODR_CUSTOMER_LEVEL_ECL]`, ghi `irb_stage.CustomerDefault` và tạo `CUSTOMER_DEFAULT` manifest. Loader không yêu cầu Exposure của RUN_ID đã có dữ liệu; nếu chưa có, manifest được tạo với số Exposure bằng 0 và được Exposure loader cập nhật sau đó.
+- `usp_LoadExposure` lấy population từ PD-derived `irb_stage.vw_ExposureSource`; không INNER JOIN thêm với PD để làm giảm population. Mỗi Exposure phải khớp đúng một CustomerDefault record theo RUN_ID, PROCESS_DATE và CUSTOMER_ID; `DEFAULT_FLAG` lấy từ `CURRENT_GB`. Sau khi load, Exposure loader cập nhật `CUSTOMER_DEFAULT.DISTINCT_EXPOSURE_COUNT` bằng số Exposure đã nạp.
+- `usp_LoadPDInput` đọc `basel.vw_PortfolioEL_IRB_PD`, ghi riêng vào `irb_stage.PDInput` và tạo `PD_INPUT` manifest; Exposure phải tồn tại trước khi chạy loader này.
 - `usp_LoadLGDInput` đọc `basel.vw_PortfolioEL_IRB_LGD`, nhưng chỉ nạp các dòng có `ACCOUNT_ID` khớp `PDInput.ACCOUNT_ID` trong cùng `RUN_ID`. LGD account ngoài PD population được loại khỏi staging; không tạo extra account trong `LGDInput`. `LGD_INPUT` manifest ghi nhận số dòng thực tế sau lọc.
 - `usp_ValidatePortfolioELInputs` đối soát population theo `EXPOSURE_ID`: Exposure và LGD phải khớp một-một với PD. Account PD không có LGD vẫn bị phát hiện là missing; account LGD ngoài PD không xuất hiện trong staging do đã lọc ở bước load.
 
@@ -212,47 +212,17 @@ Không sử dụng procedure cũ `usp_LoadPortfolioELInputs`; loader PD và LGD 
 
 ### 5.4 Nạp Off-balance input và manifest
 
-Nạp off-balance từ cùng nguồn `irb_stage.vw_ExposureSource` bằng procedure:
+Sau khi Exposure đã được nạp, chạy:
 
     EXEC irb_stage.usp_LoadOffBalanceInput @RUN_ID = 1;
 
-Procedure chỉ lấy `MODUL = 'lc_bl'`, sử dụng `OS_AMOUNT` làm `NOMINAL_AMOUNT`, lấy `PRODUCT_CODE` để resolve duy nhất một `PRODUCT_TYPE + CCF` đã `APPROVED` trong `irb_param.CCFMapping` theo parameter version của run, và quy đổi `CREDIT_EQUIVALENT_AMOUNT = ROUND(NOMINAL_AMOUNT * CCF, 4)`. Currency hiện theo contract của Exposure loader là `VND`. Mỗi LC_BL account phải khớp đúng một Exposure cùng run và CUSTOMER_ID phải nhất quán. Nếu một account có nhiều LC_BL record, loader dừng vì source view hiện chưa cung cấp contract-level identifier riêng để tạo `SOURCE_RECORD_ID` duy nhất.
+Procedure chỉ lấy `MODUL = 'lc_bl'`, sử dụng `OS_AMOUNT` làm `NOMINAL_AMOUNT`, tra cứu duy nhất một `PRODUCT_TYPE + CCF` đã `APPROVED` trong `irb_param.CCFMapping` theo `PARAMETER_VERSION` của run và tính `CREDIT_EQUIVALENT_AMOUNT = ROUND(NOMINAL_AMOUNT * CCF, 4)`. Mỗi LC_BL account phải khớp một Exposure cùng run và CUSTOMER_ID phải nhất quán. Nếu một account có nhiều LC_BL record, loader dừng vì source view chưa cung cấp contract-level identifier riêng để tạo `SOURCE_RECORD_ID` duy nhất.
 
-Procedure tự nạp `irb_stage.OffBalanceInput` và tạo/cập nhật `OFF_BALANCE_INPUT` manifest trong cùng transaction. Nếu snapshot không có `lc_bl`, procedure vẫn tạo manifest với row count và distinct account count bằng 0. CCF mapping phải được phê duyệt trước khi nạp population có dữ liệu; procedure không tự suy đoán hoặc gán CCF.
+Procedure tự nạp `irb_stage.OffBalanceInput` và tạo/cập nhật `OFF_BALANCE_INPUT` manifest trong cùng transaction. Khi snapshot không có LC_BL đủ điều kiện, procedure vẫn tạo manifest với `ROW_COUNT = 0` và distinct account count bằng 0. CCF mapping phải được phê duyệt trước khi nạp population có dữ liệu; procedure không tự suy đoán hoặc gán CCF.
 
-Nếu có off-balance records, ETL nạp `irb_stage.OffBalanceInput` với các trường `RUN_ID`, `PROCESS_DATE`, `SOURCE_RECORD_ID`, `ACCOUNT_ID`, `CUSTOMER_ID`, `PRODUCT_TYPE`, `PRODUCT_CODE`, `NOMINAL_AMOUNT`, `CCF`, `CREDIT_EQUIVALENT_AMOUNT`, `CURRENCY_CODE`, `PARAMETER_VERSION`, `SOURCE_SYSTEM`.
+Các trường dữ liệu được nạp gồm `RUN_ID`, `PROCESS_DATE`, `SOURCE_RECORD_ID`, `ACCOUNT_ID`, `CUSTOMER_ID`, `PRODUCT_TYPE`, `PRODUCT_CODE`, `NOMINAL_AMOUNT`, `CCF`, `CREDIT_EQUIVALENT_AMOUNT`, `CURRENCY_CODE`, `PARAMETER_VERSION` và `SOURCE_SYSTEM`.
 
-`CREDIT_EQUIVALENT_AMOUNT` phải bằng `ROUND(NOMINAL_AMOUNT * CCF, 4)`. CCF và product mapping phải khớp CCFMapping approved. Không tự gán currency hoặc CCF khi source thiếu dữ liệu.
-
-Sau khi nạp, ghi manifest. Ví dụ dưới đây ghi nhận population hiện có của run:
-
-    DECLARE @RUN_ID bigint = 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM irb_control.RunInputManifest
-        WHERE RUN_ID = @RUN_ID
-          AND INPUT_NAME = 'OFF_BALANCE_INPUT'
-    )
-        THROW 52790, 'OFF_BALANCE_INPUT manifest already exists; reconcile before replacing it.', 1;
-
-    INSERT INTO irb_control.RunInputManifest
-    (
-        RUN_ID, INPUT_NAME, SOURCE_OBJECT, SOURCE_SYSTEM, ROW_COUNT,
-        DISTINCT_EXPOSURE_COUNT
-    )
-    SELECT
-        @RUN_ID,
-        'OFF_BALANCE_INPUT',
-        N'ETL source for off-balance contracts',
-        'SOURCE_ETL',
-        COUNT_BIG(*),
-        COUNT_BIG(DISTINCT LTRIM(RTRIM(ACCOUNT_ID)))
-    FROM irb_stage.OffBalanceInput
-    WHERE RUN_ID = @RUN_ID;
-
-Khi không có off-balance records, câu lệnh vẫn tạo manifest có `ROW_COUNT = 0` và distinct account count bằng 0. Nếu ETL được chạy lại sau khi manifest đã tồn tại, cần đối soát và cập nhật manifest trong cùng quy trình kiểm soát dữ liệu; không để manifest khác số dòng thực tế.
+Không insert manifest thủ công sau khi gọi procedure vì loader đã quản lý dữ liệu và manifest trong cùng transaction. Nếu cần nạp lại, chạy lại loader sau khi xác nhận source snapshot và CCF mapping không thay đổi; không tạo thêm manifest trùng.
 
 ### 5.5 Kiểm tra parameter manifest và tính EAD
 
@@ -332,13 +302,13 @@ Một kỳ chạy định kỳ nên được điều phối theo chuỗi:
 
 1. Chốt source snapshot và xác nhận PROCESS_DATE.
 2. Tạo EngineRun mới, ghi methodology/parameter version.
-3. Nạp Exposure từ PD-derived source view.
-4. Nạp Customer Default và cập nhật default flag.
+3. Nạp Customer Default snapshot và tạo `CUSTOMER_DEFAULT` manifest.
+4. Nạp Exposure từ PD-derived source view; gán default flag từ CustomerDefault và cập nhật số Exposure trong manifest.
 5. Nạp PDInput.
 6. Nạp LGDInput sau khi lọc theo population PD.
 7. Chạy `usp_ValidatePortfolioELInputs`; chỉ tiếp tục khi không thiếu và không lệch population.
 8. Nạp Off-balance và ghi manifest. Loader bỏ qua `PRODUCT_CODE` `B400` và `BAZZ`; các mã này không được đưa vào `OffBalanceInput` hoặc mẫu số manifest.
-9. Kiểm tra parameter approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
+9. Kiểm tra PD Floor/CCF approval và chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID`.
 10. Chạy EAD.
 11. Chạy Vasicek.
 12. Đối soát, lưu kết quả và đóng kỳ theo quy trình nội bộ.

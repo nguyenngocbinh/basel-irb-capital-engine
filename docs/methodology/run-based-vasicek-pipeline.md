@@ -7,18 +7,17 @@ Luồng tính toán sử dụng input snapshot được quản lý theo `RUN_ID`
 ## 2. Thứ tự nạp dữ liệu
 
 1. Tạo bản ghi `irb_control.EngineRun` với `PROCESS_DATE`, `METHODOLOGY_VERSION` và `PARAMETER_VERSION`.
-2. Chạy `irb_stage.usp_LoadExposure @RUN_ID` để tạo Exposure từ chính population của `basel.vw_PortfolioEL_IRB_PD` thông qua `irb_stage.vw_ExposureSource`. PD là master population; Exposure không được tạo bằng cách INNER JOIN làm giảm tập PD.
-3. Cài đặt `irb_stage.vw_CustomerDefaultSource` và chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID`. View chỉ lấy các bản ghi có `CURRENT_GB` và `DEFAULT_FLAG` thuộc miền `{0, 1}`; loader vẫn kiểm tra định danh khách hàng, trùng `PROCESS_DATE + CUSTOMER_ID` và khả năng mapping với Exposure.
-4. Chạy `irb_stage.usp_LoadPDInput @RUN_ID` để nạp PD vào `irb_stage.PDInput`.
-5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader chỉ lấy LGD có `ACCOUNT_ID` thuộc population `PDInput` của cùng run; LGD account ngoài PD được loại khỏi staging theo quy tắc population đã xác nhận. Các account PD không có LGD vẫn được giữ lại trong PD population để validator phát hiện thiếu LGD.
-6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát population PD, Exposure và LGD.
-7. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run.
-8. Chạy `irb_stage.usp_LoadOffBalanceInput @RUN_ID` để lấy `MODUL = 'lc_bl'` từ `irb_stage.vw_ExposureSource`, nạp `OffBalanceInput` và ghi manifest, kể cả khi population bằng 0.
-9. Bảo đảm CCF mapping đã được phê duyệt nếu run có off-balance records.
-10. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` khi cần.
-11. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
-12. Chạy các validation còn lại của run.
-13. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
+2. Cài đặt `irb_stage.vw_CustomerDefaultSource` và chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để nạp snapshot default độc lập với Exposure. Loader kiểm tra ngày dữ liệu, định danh khách hàng, trùng `PROCESS_DATE + CUSTOMER_ID` và miền giá trị default flag `{0, 1}`. Nếu Exposure của run chưa được nạp, manifest `CUSTOMER_DEFAULT` được tạo với `DISTINCT_EXPOSURE_COUNT = 0`; số lượng được cập nhật theo Exposure sau khi loader Exposure hoàn tất. Khi chạy lại trên run đã có Exposure, CustomerDefault loader vẫn đối soát và đồng bộ số lượng hiện có.
+3. Chạy `irb_stage.usp_LoadExposure @RUN_ID` để tạo Exposure từ PD-derived population qua `irb_stage.vw_ExposureSource`. PD là master population; Exposure không được tạo bằng cách INNER JOIN làm giảm tập PD. Loader bắt buộc mỗi Exposure khớp đúng một CustomerDefault record của cùng run và process date, lấy `DEFAULT_FLAG_CURR` làm `Exposure.DEFAULT_FLAG`, sau đó cập nhật `CUSTOMER_DEFAULT.DISTINCT_EXPOSURE_COUNT` theo số Exposure thực tế.
+4. Chạy `irb_stage.usp_LoadPDInput @RUN_ID` để nạp PD vào `irb_stage.PDInput`; loader yêu cầu Exposure đã tồn tại và đối soát tập `ACCOUNT_ID` hai chiều.
+5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID` để nạp riêng LGD vào `irb_stage.LGDInput`. Loader chỉ lấy LGD có `ACCOUNT_ID` thuộc population `PDInput` của cùng run; LGD account ngoài PD được loại khỏi staging. Các account PD không có LGD vẫn được giữ lại trong PD population để validator phát hiện thiếu LGD.
+6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát population PD, Exposure và LGD theo `EXPOSURE_ID`.
+7. Nạp và phê duyệt các dòng `irb_param.PDFloor` cho parameter version của run; CCF mapping tương ứng cũng phải được phê duyệt nếu có off-balance records.
+8. Chạy `irb_stage.usp_LoadOffBalanceInput @RUN_ID` sau khi Exposure đã được nạp. Procedure lấy `MODUL = 'lc_bl'`, nạp `OffBalanceInput` và tạo manifest, kể cả khi population bằng 0. Các dòng phải khớp Exposure và CCF mapping đã APPROVED.
+9. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` sau khi các input manifests đã sẵn sàng; procedure đăng ký `PD_FLOOR` và đăng ký `CCF_MAPPING` khi run có off-balance records.
+10. Chạy `irb_calc.usp_CalculateEAD @RUN_ID` để tạo `irb_calc.EADResult`.
+11. Hoàn tất các validation/đối soát bổ sung của run.
+12. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID` để kết hợp PD, LGD và EAD.
 
 ## 3. Mapping PD/LGD
 
@@ -105,17 +104,19 @@ Các trường LGD được đặt tên là source measure; không đồng nhấ
 ## 8. Lệnh thực thi
 
 ```sql
+EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
 EXEC irb_stage.usp_LoadExposure @RUN_ID = 1;
 EXEC irb_stage.usp_LoadPDInput @RUN_ID = 1;
 EXEC irb_stage.usp_LoadLGDInput @RUN_ID = 1;
 EXEC irb_stage.usp_ValidatePortfolioELInputs @RUN_ID = 1;
-EXEC irb_stage.usp_LoadCustomerDefault @RUN_ID = 1;
+EXEC irb_stage.usp_LoadOffBalanceInput @RUN_ID = 1;
 
+EXEC irb_control.usp_RegisterRunParameterManifests @RUN_ID = 1;
 EXEC irb_calc.usp_CalculateEAD @RUN_ID = 1;
 EXEC basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID = 1;
 ```
 
-Trước khi chạy calculation, cần bảo đảm Exposure, PDInput, LGDInput, CustomerDefault, PD floor, OffBalanceInput, các input manifests và parameter manifests đã được nạp/kiểm soát đầy đủ. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` sau khi ghi `OFF_BALANCE_INPUT` manifest và trước EAD.
+Trình tự trên thể hiện dependency giữa các loader: CustomerDefault phải được nạp trước Exposure vì Exposure lấy default flag từ snapshot này; Exposure phải có trước PDInput; PDInput phải có trước LGDInput; OffBalanceInput phải có sau Exposure. `usp_LoadCustomerDefault` có thể chạy lại sau khi Exposure đã tồn tại để đồng bộ default flag, nhưng không phải bước bắt buộc trong luồng chuẩn. Parameter manifests chỉ đăng ký sau khi `OFF_BALANCE_INPUT` manifest đã được tạo và trước EAD.
 
 
 ## 9. Off-balance từ LC_BL

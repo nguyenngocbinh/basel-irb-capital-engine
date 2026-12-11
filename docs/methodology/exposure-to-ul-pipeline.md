@@ -26,9 +26,9 @@ Mỗi input phải có lineage và manifest tương ứng theo thiết kế run 
 
 ### 3.1 PD
 
-Nguồn PD tiếp tục được nạp qua `irb_stage.usp_LoadPortfolioELInputs` vào `irb_stage.PDInput`.
+Nguồn PD được nạp qua `irb_stage.usp_LoadPDInput` vào `irb_stage.PDInput`.
 
-- `PD_TTC` là nguồn PD hiện tại.
+- `PD_TTC` là nguồn PD hiện tại. Dữ liệu được nạp bằng `irb_stage.usp_LoadPDInput` sau khi Exposure đã được tạo.
 - Với performing exposure, `PD_IRB = MAX(PD_TTC, PD_FLOOR)` theo floor đã được phê duyệt và có hiệu lực.
 - Với defaulted exposure, `PD_IRB = 1` theo nhánh xử lý default riêng.
 - Không suy luận default chỉ từ `PD_TTC = 1`; sử dụng `Exposure.DEFAULT_FLAG` đã được đối soát với `CustomerDefault`.
@@ -100,15 +100,16 @@ Cách trình bày nhánh default phải được giữ tách biệt khi tổng h
 ## 6. Thứ tự thực thi
 
 1. Tạo `irb_control.EngineRun`.
-2. Nạp `irb_stage.Exposure`.
-3. Nạp và đối soát `irb_stage.CustomerDefault`; cập nhật `Exposure.DEFAULT_FLAG`.
-4. Nạp `PDInput` và `LGDInput` từ Portfolio EL.
-5. Nạp `OffBalanceInput`, ghi manifest; bảo đảm CCF mapping được phê duyệt nếu có off-balance exposure.
-6. Nạp và ghi nhận `PD_FLOOR` parameter manifest đã phê duyệt.
-7. Chạy validation input.
-8. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
-9. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`.
-10. Đối soát output count, EAD, EL, VaR và UL theo exposure, pool, exposure class và currency.
+2. Chạy `irb_stage.usp_LoadCustomerDefault @RUN_ID` để nạp snapshot default và tạo input manifest độc lập với Exposure.
+3. Chạy `irb_stage.usp_LoadExposure @RUN_ID`; loader ghép từng Exposure với đúng một CustomerDefault record, gán `DEFAULT_FLAG` và cập nhật số Exposure trong CustomerDefault manifest.
+4. Chạy `irb_stage.usp_LoadPDInput @RUN_ID`; PD population phải khớp Exposure một-một.
+5. Chạy `irb_stage.usp_LoadLGDInput @RUN_ID`; LGD được lọc theo PD population.
+6. Chạy `irb_stage.usp_ValidatePortfolioELInputs @RUN_ID` để đối soát PD, Exposure và LGD.
+7. Nạp `irb_stage.usp_LoadOffBalanceInput @RUN_ID` sau Exposure; bảo đảm CCF mapping đã APPROVED nếu có off-balance records.
+8. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` sau khi PD floor đã được phê duyệt và OffBalanceInput manifest đã sẵn sàng.
+9. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
+10. Chạy `basel_irb.usp_CalculateVasicekRiskAnalytics @RUN_ID`.
+11. Đối soát output count, EAD, EL, VaR và UL theo exposure, pool, exposure class và currency.
 
 ## 7. Kiểm soát bắt buộc
 
