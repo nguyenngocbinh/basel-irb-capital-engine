@@ -34,6 +34,15 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.CustomerDefault', N'U') IS NULL
         THROW 52305, 'CustomerDefault staging table is missing.', 1;
 
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM irb_control.RunInputManifest
+        WHERE RUN_ID = @RUN_ID
+          AND INPUT_NAME = 'CUSTOMER_DEFAULT'
+    )
+        THROW 52314, 'CustomerDefault must be loaded and manifested before Exposure.', 1;
+
     IF EXISTS
     (
         SELECT 1
@@ -250,6 +259,15 @@ BEGIN
                 @EXPOSURE_ROW_COUNT,
                 NULL
             );
+
+        UPDATE irb_control.RunInputManifest
+        SET DISTINCT_EXPOSURE_COUNT = @EXPOSURE_ROW_COUNT,
+            CAPTURED_AT = SYSUTCDATETIME()
+        WHERE RUN_ID = @RUN_ID
+          AND INPUT_NAME = 'CUSTOMER_DEFAULT';
+
+        IF @@ROWCOUNT <> 1
+            THROW 52315, 'CustomerDefault manifest could not be reconciled to the loaded Exposure population.', 1;
 
         COMMIT TRANSACTION;
     END TRY
