@@ -190,7 +190,7 @@ Nạp dữ liệu vào `irb_stage.Exposure` theo `RUN_ID`. ETL nguồn cần map
 
 Các giá trị `EXPOSURE_CLASS` hiện được hỗ trợ trong contract gồm `CORPORATE`, `HOME_MORTGAGE`, `QRRE`, `OTHER_RETAIL`, `UNCLASSIFIED`. Calculation hiện yêu cầu phân loại hợp lệ theo pool; không để exposure ở trạng thái chưa phân loại khi đưa vào calculation.
 
-Đảm bảo một account chỉ có một exposure trong một run theo adapter hiện tại. `DEFAULT_FLAG` được cập nhật từ loader Customer Default ở bước tiếp theo; không tự suy ra default từ PD.
+Đảm bảo một account chỉ có một exposure trong một run theo adapter hiện tại. `DEFAULT_FLAG` được lấy từ `CustomerDefault.DEFAULT_FLAG_CURR`; vì vậy phải nạp Customer Default trước khi chạy `usp_LoadExposure`. Không tự suy ra default từ PD.
 
 ### 5.3 Nạp Customer Default và PD/LGD
 
