@@ -26,14 +26,16 @@ Tham khảo [Hướng dẫn triển khai lần đầu và vận hành định k�
 ## Thứ tự triển khai luồng Exposure đến UL
 
 1. Cài đặt schema, run control và input contracts.
-2. Nạp Exposure, CustomerDefault, PDInput, LGDInput; nạp và phê duyệt PD Floor đúng parameter version và effective date.
-3. Nạp OffBalanceInput và manifest; phê duyệt CCF mapping khi có off-balance records.
-4. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` nếu run có off-balance records.
-5. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
-6. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
-7. Với database đã triển khai Vasicek trước đó, đánh giá và chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
-8. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
-9. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
+2. Nạp CustomerDefault trước Exposure; Exposure lấy `DEFAULT_FLAG` từ CustomerDefault và cập nhật `CUSTOMER_DEFAULT.DISTINCT_EXPOSURE_COUNT` sau khi load.
+3. Nạp PDInput sau Exposure, tiếp đó nạp LGDInput sau PDInput; chạy `usp_ValidatePortfolioELInputs` để đối soát population.
+4. Nạp OffBalanceInput và manifest; phê duyệt CCF mapping khi có off-balance records.
+5. Nạp và phê duyệt PD Floor theo parameter version và effective date của run.
+6. Chạy `irb_control.usp_RegisterRunParameterManifests @RUN_ID` để đăng ký `PD_FLOOR` và tự động đăng ký `CCF_MAPPING` nếu run có off-balance records.
+7. Chạy `irb_calc.usp_CalculateEAD @RUN_ID`.
+8. Cài đặt/cập nhật `irb_calc.VasicekRiskAnalytics` theo `database/controls/005_run_manifest_and_result.sql`.
+9. Với database đã triển khai Vasicek trước đó, đánh giá và chạy migration `database/migrations/013_vasicek_ead_integration.sql`.
+10. Cài đặt procedure `basel_irb.usp_CalculateVasicekRiskAnalytics` và chạy test `tests/sql/vasicek/02_test_vasicek_ead_integration.sql`.
+11. Chạy EAD trước Vasicek trong cùng `RUN_ID`.
 
 ## Migration parameter và Regulatory LGD
 
