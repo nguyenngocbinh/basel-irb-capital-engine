@@ -32,9 +32,6 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.CustomerDefault', N'U') IS NULL
         THROW 52203, 'CustomerDefault staging table is missing.', 1;
 
-    IF OBJECT_ID(N'irb_stage.Exposure', N'U') IS NULL
-        THROW 52204, 'Exposure staging table is missing.', 1;
-
     IF OBJECT_ID(N'irb_stage.vw_CustomerDefaultSource', N'V') IS NULL
         THROW 52213, 'Customer default source view is missing.', 1;
 
@@ -114,32 +111,30 @@ BEGIN
     FROM irb_stage.Exposure
     WHERE RUN_ID = @RUN_ID;
 
-    IF @EXPOSURE_COUNT = 0
-        THROW 52208, 'No staged exposures exist for the supplied RUN_ID.', 1;
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM irb_stage.Exposure
-        WHERE RUN_ID = @RUN_ID
-          AND PROCESS_DATE <> @PROCESS_DATE
-    )
+    IF @EXPOSURE_COUNT > 0
+       AND EXISTS
+       (
+           SELECT 1
+           FROM irb_stage.Exposure
+           WHERE RUN_ID = @RUN_ID
+             AND PROCESS_DATE <> @PROCESS_DATE
+       )
         THROW 52212, 'Staged Exposure PROCESS_DATE does not match EngineRun.', 1;
 
-
-    IF EXISTS
-    (
-        SELECT 1
-        FROM irb_stage.Exposure AS e
-        LEFT JOIN #CustomerDefaultSource AS d
-            ON d.CUSTOMER_ID = LTRIM(RTRIM(e.CUSTOMER_ID))
-        WHERE e.RUN_ID = @RUN_ID
-          AND
-          (
-              e.CUSTOMER_ID IS NULL
-              OR d.CUSTOMER_ID IS NULL
-          )
-    )
+    IF @EXPOSURE_COUNT > 0
+       AND EXISTS
+       (
+           SELECT 1
+           FROM irb_stage.Exposure AS e
+           LEFT JOIN #CustomerDefaultSource AS d
+               ON d.CUSTOMER_ID = LTRIM(RTRIM(e.CUSTOMER_ID))
+           WHERE e.RUN_ID = @RUN_ID
+             AND
+             (
+                 e.CUSTOMER_ID IS NULL
+                 OR d.CUSTOMER_ID IS NULL
+             )
+       )
         THROW 52209, 'One or more staged exposures have no matching customer default record.', 1;
 
     BEGIN TRY
@@ -166,27 +161,32 @@ BEGIN
             @SOURCE_OBJECT
         FROM #CustomerDefaultSource;
 
-        UPDATE e
-        SET e.DEFAULT_FLAG = d.DEFAULT_FLAG_CURR
-        FROM irb_stage.Exposure AS e
-        INNER JOIN irb_stage.CustomerDefault AS d
-            ON d.RUN_ID = e.RUN_ID
-           AND d.CUSTOMER_ID = e.CUSTOMER_ID
-        WHERE e.RUN_ID = @RUN_ID;
+        SET @UPDATED_EXPOSURE_COUNT = 0;
 
-        SET @UPDATED_EXPOSURE_COUNT = @@ROWCOUNT;
+        IF @EXPOSURE_COUNT > 0
+        BEGIN
+            UPDATE e
+            SET e.DEFAULT_FLAG = d.DEFAULT_FLAG_CURR
+            FROM irb_stage.Exposure AS e
+            INNER JOIN irb_stage.CustomerDefault AS d
+                ON d.RUN_ID = e.RUN_ID
+               AND d.CUSTOMER_ID = e.CUSTOMER_ID
+            WHERE e.RUN_ID = @RUN_ID;
 
-        IF @UPDATED_EXPOSURE_COUNT <> @EXPOSURE_COUNT
-            THROW 52210, 'Exposure default mapping row count does not match the staged exposure count.', 1;
+            SET @UPDATED_EXPOSURE_COUNT = @@ROWCOUNT;
 
-        IF EXISTS
-        (
-            SELECT 1
-            FROM irb_stage.Exposure
-            WHERE RUN_ID = @RUN_ID
-              AND DEFAULT_FLAG IS NULL
-        )
-            THROW 52211, 'One or more staged exposures retain a NULL DEFAULT_FLAG after mapping.', 1;
+            IF @UPDATED_EXPOSURE_COUNT <> @EXPOSURE_COUNT
+                THROW 52210, 'Exposure default mapping row count does not match the staged exposure count.', 1;
+
+            IF EXISTS
+            (
+                SELECT 1
+                FROM irb_stage.Exposure
+                WHERE RUN_ID = @RUN_ID
+                  AND DEFAULT_FLAG IS NULL
+            )
+                THROW 52211, 'One or more staged exposures retain a NULL DEFAULT_FLAG after mapping.', 1;
+        END;
 
         IF EXISTS
         (
