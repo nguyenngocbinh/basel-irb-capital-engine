@@ -42,8 +42,7 @@ BEGIN
     (
         SELECT 1
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
           AND MODUL = 'lc_bl'
           AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
           AND
@@ -62,8 +61,7 @@ BEGIN
     (
         SELECT LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
           AND MODUL = 'lc_bl'
           AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
@@ -85,8 +83,7 @@ BEGIN
         ON c.PARAMETER_VERSION = @PARAMETER_VERSION
        AND c.PRODUCT_CODE = LTRIM(RTRIM(CONVERT(varchar(20), s.PRODUCT_CODE)))
        AND c.APPROVAL_STATUS = 'APPROVED'
-    WHERE s.PROCESS_DATE >= @PROCESS_DATE
-      AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+    WHERE s.PROCESS_DATE = @PROCESS_DATE
       AND s.MODUL = 'lc_bl'
       AND (s.PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), s.PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'));
 
@@ -94,8 +91,7 @@ BEGIN
        (
            SELECT COUNT_BIG(*)
            FROM irb_stage.vw_ExposureSource
-           WHERE PROCESS_DATE >= @PROCESS_DATE
-             AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+           WHERE PROCESS_DATE = @PROCESS_DATE
              AND MODUL = 'lc_bl'
           AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
        )
