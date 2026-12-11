@@ -45,7 +45,7 @@ BEGIN
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND MODUL = 'lc_bl'
-          AND UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ')
+          AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
           AND
           (
               NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
@@ -65,7 +65,7 @@ BEGIN
         WHERE PROCESS_DATE >= @PROCESS_DATE
           AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
           AND MODUL = 'lc_bl'
-          AND UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ')
+          AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         HAVING COUNT_BIG(*) > 1
     )
@@ -88,7 +88,7 @@ BEGIN
     WHERE s.PROCESS_DATE >= @PROCESS_DATE
       AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
       AND s.MODUL = 'lc_bl'
-      AND UPPER(LTRIM(RTRIM(CONVERT(varchar(20), s.PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ');
+      AND (s.PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), s.PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'));
 
     IF (SELECT COUNT_BIG(*) FROM #OffBalanceSource) <>
        (
@@ -97,7 +97,7 @@ BEGIN
            WHERE PROCESS_DATE >= @PROCESS_DATE
              AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
              AND MODUL = 'lc_bl'
-          AND UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ')
+          AND (PRODUCT_CODE IS NULL OR UPPER(LTRIM(RTRIM(CONVERT(varchar(20), PRODUCT_CODE)))) NOT IN ('B400', 'BAZZ'))
        )
         THROW 52508, 'Every eligible LC_BL PRODUCT_CODE must match exactly one approved CCF mapping for the run parameter version.', 1;
 
