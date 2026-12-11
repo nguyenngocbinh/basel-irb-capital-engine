@@ -38,8 +38,7 @@ BEGIN
         INNER JOIN irb_stage.PDInput p
           ON p.RUN_ID = @RUN_ID
          AND p.ACCOUNT_ID = LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID)))
-        WHERE l.REPORTING_DATE >= @PROCESS_DATE
-          AND l.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE l.REPORTING_DATE = @PROCESS_DATE
           AND
           (
               l.ACCOUNT_ID IS NULL
@@ -64,8 +63,7 @@ BEGIN
     INNER JOIN irb_stage.PDInput p
       ON p.RUN_ID = @RUN_ID
      AND p.ACCOUNT_ID = LTRIM(RTRIM(CONVERT(varchar(100), l.ACCOUNT_ID)))
-    WHERE l.REPORTING_DATE >= @PROCESS_DATE
-      AND l.REPORTING_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    WHERE l.REPORTING_DATE = @PROCESS_DATE;
 
     IF EXISTS
     (

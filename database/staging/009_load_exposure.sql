@@ -47,8 +47,7 @@ BEGIN
     (
         SELECT 1
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
           AND
           (
               NULLIF(LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))), '') IS NULL
@@ -65,8 +64,7 @@ BEGIN
     (
         SELECT LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID)))
         HAVING COUNT_BIG(*) > 1
     )
@@ -81,8 +79,7 @@ BEGIN
             ON d.RUN_ID = @RUN_ID
            AND d.CUSTOMER_ID = LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID)))
            AND d.PROCESS_DATE = @PROCESS_DATE
-        WHERE s.PROCESS_DATE >= @PROCESS_DATE
-          AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE s.PROCESS_DATE = @PROCESS_DATE
         GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
         HAVING COUNT(d.CUSTOMER_ID) <> 1
             OR SUM
@@ -114,15 +111,13 @@ BEGIN
         ON d.RUN_ID = @RUN_ID
        AND d.CUSTOMER_ID = LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID)))
        AND d.PROCESS_DATE = @PROCESS_DATE
-    WHERE s.PROCESS_DATE >= @PROCESS_DATE
-      AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    WHERE s.PROCESS_DATE = @PROCESS_DATE;
 
     IF NOT EXISTS
     (
         SELECT 1
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
     )
         THROW 52308, 'Exposure source has no rows for the EngineRun PROCESS_DATE.', 1;
 
@@ -166,8 +161,7 @@ BEGIN
     (
         SELECT COUNT_BIG(*)
         FROM irb_stage.vw_ExposureSource
-        WHERE PROCESS_DATE >= @PROCESS_DATE
-          AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        WHERE PROCESS_DATE = @PROCESS_DATE
     )
         THROW 52312, 'Exposure source population count is inconsistent with the PD-based Exposure source view.', 1;
 
