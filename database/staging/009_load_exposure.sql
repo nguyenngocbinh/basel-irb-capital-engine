@@ -31,6 +31,9 @@ BEGIN
     IF OBJECT_ID(N'irb_stage.vw_ExposureSource', N'V') IS NULL
         THROW 52304, 'Exposure source view is missing.', 1;
 
+    IF OBJECT_ID(N'irb_stage.CustomerDefault', N'U') IS NULL
+        THROW 52305, 'CustomerDefault staging table is missing.', 1;
+
     IF EXISTS
     (
         SELECT 1
@@ -60,6 +63,31 @@ BEGIN
     )
         THROW 52307, 'Exposure source contains duplicate PROCESS_DATE + ACCOUNT_ID rows.', 1;
 
+    IF EXISTS
+    (
+        SELECT
+            LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
+        FROM irb_stage.vw_ExposureSource AS s
+        LEFT JOIN irb_stage.CustomerDefault AS d
+            ON d.RUN_ID = @RUN_ID
+           AND d.CUSTOMER_ID = LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID)))
+           AND d.PROCESS_DATE = @PROCESS_DATE
+        WHERE s.PROCESS_DATE >= @PROCESS_DATE
+          AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE)
+        GROUP BY LTRIM(RTRIM(CONVERT(varchar(100), s.ACCOUNT_ID)))
+        HAVING COUNT(d.CUSTOMER_ID) <> 1
+            OR SUM
+               (
+                   CASE
+                       WHEN d.DEFAULT_FLAG_CURR IS NULL
+                         OR d.DEFAULT_FLAG_CURR NOT IN (0, 1)
+                       THEN 1
+                       ELSE 0
+                   END
+               ) > 0
+    )
+        THROW 52313, 'Every exposure must match exactly one valid CustomerDefault record for the run process date.', 1;
+
     SELECT
         LTRIM(RTRIM(CONVERT(varchar(100), ACCOUNT_ID))) AS ACCOUNT_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), CUSTOMER_ID))) AS CUSTOMER_ID,
@@ -69,11 +97,16 @@ BEGIN
         END AS OUTSTANDING_BALANCE,
         LTRIM(RTRIM(CONVERT(varchar(100), POOL_ID))) AS POOL_ID,
         LTRIM(RTRIM(CONVERT(varchar(100), POOL_NAME))) AS POOL_NAME,
-        CONVERT(varchar(50), RATING) AS RATING_GRADE
+        CONVERT(varchar(50), s.RATING) AS RATING_GRADE,
+        d.DEFAULT_FLAG_CURR AS DEFAULT_FLAG
     INTO #ExposureSource
-    FROM irb_stage.vw_ExposureSource
-    WHERE PROCESS_DATE >= @PROCESS_DATE
-      AND PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
+    FROM irb_stage.vw_ExposureSource AS s
+    INNER JOIN irb_stage.CustomerDefault AS d
+        ON d.RUN_ID = @RUN_ID
+       AND d.CUSTOMER_ID = LTRIM(RTRIM(CONVERT(varchar(100), s.CUSTOMER_ID)))
+       AND d.PROCESS_DATE = @PROCESS_DATE
+    WHERE s.PROCESS_DATE >= @PROCESS_DATE
+      AND s.PROCESS_DATE < DATEADD(day, 1, @PROCESS_DATE);
 
     IF NOT EXISTS
     (
@@ -170,7 +203,7 @@ BEGIN
             s.POOL_NAME,
             s.RATING_GRADE,
             s.OUTSTANDING_BALANCE,
-            NULL,
+            s.DEFAULT_FLAG,
             'VND',
             'DEFAULT',
             s.SOURCE_RECORD_ID
